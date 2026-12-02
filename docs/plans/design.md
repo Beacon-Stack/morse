@@ -103,7 +103,18 @@ UI pages: Wanted (home), History, Providers, Language Profiles, Blocklist, Setti
 
 Each phase ends in something runnable. Work happens on feature branches.
 
-**Status:** phases 1 and 2 are built. Phase 3 onward is not started.
+**Status:** phases 1 and 2 are built, and phase 3 except upgrades. Phase 4 onward is not started.
+
+Phase 3 as built differs from the plan below in these ways:
+
+- **Packages**: history and the blocklist live in `internal/core/library` with the media items they hang off, not in packages of their own.
+- **No profile is created for you.** Until a language profile exists, videos are tracked but nothing is wanted, so a fresh install never writes into the library unasked.
+- **`profile_id` NULL means "follow the default"**, resolved when used, so changing the default profile re-targets every video that has none of its own.
+- **`POST /requests` only queues.** It returns 202 with each language as present or wanted; the worker does the search. Repeating a request does not reset a back-off.
+- **Back-off**: 1 h, 3 h, 6 h, 12 h, 24 h, 3 days, then weekly. A search where no provider could be asked (errors, rate limits) is retried in 15 minutes and not counted.
+- **Schema**: migration `00002` adds `codec` and `text_based` to `subtitles`, because image tracks (PGS) do not count towards a wanted language.
+- **Blocklisting** a subtitle Morse downloaded removes that file and queues the language again.
+- **Not built**: upgrades, ignoring a wanted item, an on-demand rescan.
 
 Phase 2 as built differs from the plan below in these ways:
 

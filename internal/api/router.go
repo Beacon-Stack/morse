@@ -43,6 +43,9 @@ type RouterConfig struct {
 	// Subtitles holds the provider search and file-writing services.
 	// Nil registers no subtitle endpoints (some tests).
 	Subtitles *v1.SubtitleDeps
+	// Tracking holds language profiles, tracked media and the wanted
+	// queue. Nil registers none of those endpoints (some tests).
+	Tracking *v1.TrackingDeps
 	// Static serves the embedded web UI for every path no API route
 	// matches. Nil serves no UI (tests).
 	Static http.Handler
@@ -128,6 +131,10 @@ func NewRouter(cfg RouterConfig) http.Handler {
 
 	if cfg.Subtitles != nil {
 		v1.RegisterSubtitleRoutes(humaAPI, *cfg.Subtitles)
+	}
+
+	if cfg.Tracking != nil {
+		v1.RegisterTrackingRoutes(humaAPI, *cfg.Tracking)
 	}
 
 	if cfg.LogSystem != nil {

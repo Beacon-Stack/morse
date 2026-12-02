@@ -9,10 +9,11 @@ them next to each video. It registers with
 [Pulse](https://github.com/beacon-stack/pulse) so the other apps can find
 it without any manual wiring. It is inspired by Bazarr.
 
-> **Status: early development.** Morse can search for a subtitle and save
-> it beside a video, on request (from the Search page or the API). It does
-> not yet do this on its own: tracking videos, language profiles and the
-> "wanted" queue are next. See [docs/plans/design.md](docs/plans/design.md).
+> **Status: early development.** Morse can be asked through its API to keep
+> a video subtitled: it tracks the file, downloads the languages its
+> language profile wants and keeps retrying the ones it cannot find yet.
+> Pilot and Prism do not call it yet, and these features have no pages in
+> the web UI yet. See [docs/plans/design.md](docs/plans/design.md).
 
 ## What works now
 
@@ -24,6 +25,18 @@ it without any manual wiring. It is inspired by Bazarr.
   - **Podnapisi.NET**: TV episodes and movies. *Unverified*: its API is
     undocumented and it has only been tested against assumed responses,
     not the live site
+- **Language profiles**: which languages a video should have, and how
+  good a match must be before it is downloaded automatically (90% for
+  episodes, 70% for movies by default). Nothing is downloaded automatically
+  until you create one
+- **Tracking and the wanted queue**: `POST /api/v1/requests` tracks a
+  video; a background worker searches for each missing language, downloads
+  the best match above the threshold and otherwise retries after 1 hour,
+  then 3, 6, 12, 24 hours, 3 days, then weekly
+- **History and blocklist**: a log of what was downloaded, and "never pick
+  this subtitle again" (which removes it and searches for another)
+- **Renames and deletions**: `POST /api/v1/media/moved` renames a video's
+  subtitles with it; `DELETE /api/v1/media/{id}` stops tracking
 - **Existing subtitles**: lists the subtitle tracks inside a video (via
   ffprobe) and the subtitle files beside it
 - Registers with Pulse as a `subtitle-manager` with the `supports_subtitles`
@@ -42,18 +55,14 @@ Where things stand and what is left, in build order. The full design is in
 - [x] Phase 1: service skeleton, auth, Pulse registration, UI shell, CI and Docker image
 - [x] Phase 2: provider engine (search, scoring, download, file writing), Gestdown and Podnapisi, manual Search page
 
-**Next: phase 3, tracking and the wanted queue**
+- [x] Phase 3 (most of it): sqlc queries, language profiles, `POST /requests`, tracking of downloaded, existing and embedded subtitles, wanted queue with back-off, automatic pick, history, blocklist, `POST /media/moved`, `DELETE /media/{id}`
 
-- [ ] Install `sqlc` and add queries for the existing schema (`make generate`)
-- [ ] Language profiles: CRUD API, one default profile, match thresholds (90% episodes, 70% movies)
-- [ ] `POST /api/v1/requests`: "make sure this file has subtitles" for Pilot and Prism to call; idempotent on the file path
-- [ ] Track each video: record downloaded, existing and embedded subtitles so a language is not fetched twice
-- [ ] Wanted queue with a background worker: search now, retry with back-off when nothing is found
-- [ ] Automatic pick: download the best result above the profile's threshold
-- [ ] Upgrades: replace a subtitle Morse downloaded when a better match appears
-- [ ] History and blocklist APIs
-- [ ] `POST /api/v1/media/moved` and `DELETE /api/v1/media/{id}` so renames and deletions keep subtitles in step
-- [ ] Only overwrite subtitles Morse itself wrote (needs the tracking above)
+**Left in phase 3**
+
+- [ ] Upgrades: replace a subtitle Morse downloaded when a better match appears. The profile fields (`upgrade_allowed`, `upgrade_days`) are stored but unused. This is the only place Morse will overwrite a file without being asked, and it must only ever be one Morse wrote
+- [ ] Ignore a wanted item ("stop looking for this one"); the `ignored` state exists but nothing sets it
+- [ ] Rescan one video or the whole library on request; today a video is re-read when it is requested again, moved, or due for a search
+- [ ] Check embedded-track detection against real video files; the tests cover ffprobe's output format, not a real file end to end
 
 **Phase 4: UI**
 
@@ -68,7 +77,7 @@ Where things stand and what is left, in build order. The full design is in
 - [ ] Pilot: after an import, look Morse up in Pulse (`supports_subtitles`) and call `POST /requests` for each episode file
 - [ ] Prism: the same for movies
 - [ ] Both: tell Morse when a file is renamed or deleted
-- [ ] Contract tests on both sides for the `/requests` body
+- [ ] Contract tests on both sides for the `/requests` body (Morse's side is `TestRequests_EndToEnd`)
 
 **Providers**
 
@@ -101,11 +110,43 @@ curl -X POST http://localhost:8585/api/v1/download -H 'Content-Type: application
   "file_path": "/data/tv/Breaking Bad/Season 01/Breaking.Bad.S01E01.1080p.BluRay.x264-CtrlHD.mkv",
   "provider": "gestdown", "subtitle_id": "<id from the search>", "language": "en"
 }'
+
+# Keep a video subtitled: create a language profile once...
+curl -X POST http://localhost:8585/api/v1/language-profiles -H 'Content-Type: application/json' -d '{
+  "name": "English", "items": [{"language": "en"}]
+}'
+
+# ...then ask for each file. Safe to repeat; the search runs in the background.
+curl -X POST http://localhost:8585/api/v1/requests -H 'Content-Type: application/json' -d '{
+  "media_type": "episode", "title": "Breaking Bad", "tvdb_id": "81189",
+  "season": 1, "episode": 1, "source": {"service": "pilot", "id": "1234"},
+  "file_path": "/data/tv/Breaking Bad/Season 01/Breaking.Bad.S01E01.1080p.BluRay.x264-CtrlHD.mkv"
+}'
+
+# What is still missing, and why
+curl http://localhost:8585/api/v1/wanted
 ```
 
+Also: `GET /media` (filter with `?source=pilot&ids=1,2`), `GET /media/{id}`,
+`POST /media/moved`, `DELETE /media/{id}`, `POST /wanted/{id}/search`,
+`GET /history`, `GET|POST /blocklist`, `DELETE /blocklist/{id}`. The full
+reference is at `/api/docs`.
+
 Morse only reads videos and writes subtitles inside `MORSE_MEDIA_ROOTS`.
-An existing subtitle file is never replaced unless the request says
-`"overwrite": true`.
+An existing subtitle file is never replaced unless a request to
+`/download` says `"overwrite": true`; the wanted queue never replaces one.
+
+How the queue decides:
+
+- A language counts as present when the video has a subtitle file or a
+  text track in it. A regional variant covers the plain language (`pt-BR`
+  for `pt`). Image tracks (PGS, VobSub) and files with no language in
+  their name do not count.
+- Forced subtitles are tracked separately from full ones.
+- `hearing_impaired` in a profile is a preference: such subtitles rank
+  higher, and any subtitle in the language still counts.
+- A video with no profile of its own follows the default profile, including
+  when the default changes.
 
 ## Getting started
 

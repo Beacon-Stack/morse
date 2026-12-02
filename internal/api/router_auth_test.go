@@ -29,8 +29,12 @@ import (
 	v1 "github.com/beacon-stack/morse/internal/api/v1"
 	"github.com/beacon-stack/morse/internal/api/ws"
 	"github.com/beacon-stack/morse/internal/config"
+	"github.com/beacon-stack/morse/internal/core/library"
 	"github.com/beacon-stack/morse/internal/core/mediaprobe"
+	"github.com/beacon-stack/morse/internal/core/profile"
 	"github.com/beacon-stack/morse/internal/core/search"
+	"github.com/beacon-stack/morse/internal/core/wanted"
+	"github.com/beacon-stack/morse/internal/testutil"
 )
 
 const (
@@ -52,6 +56,8 @@ type testEnv struct {
 	root string
 	// stub is the fake subtitle provider behind those endpoints.
 	stub *stubProvider
+	// queue is the wanted-queue worker; it only runs when a test calls Pass.
+	queue *wanted.Worker
 }
 
 // strictSettings requires a login from every address. httptest clients
@@ -94,6 +100,13 @@ func newTestEnvWith(t *testing.T, apiKey string, settings middleware.AuthSetting
 		t.Fatal(err)
 	}
 	stub := newStubProvider()
+	searchSvc := search.New(logger, stub)
+	sqlDB := testutil.DB(t)
+	profiles := profile.New(sqlDB)
+	lib := library.New(sqlDB, profiles, mediaprobe.New(""), []string{root}, nil, logger)
+	// The queue worker is not started: tests call queue.Pass themselves,
+	// so nothing happens in the background.
+	queue := wanted.New(lib, searchSvc, nil, logger)
 	h := NewRouter(RouterConfig{
 		Auth:         config.Secret(apiKey),
 		AuthSettings: settings,
@@ -104,17 +117,19 @@ func newTestEnvWith(t *testing.T, apiKey string, settings middleware.AuthSetting
 		MediaRoots:   []string{root},
 		WSHub:        ws.NewHub(logger),
 		Subtitles: &v1.SubtitleDeps{
-			Search:     search.New(logger, stub),
+			Search:     searchSvc,
 			Prober:     mediaprobe.New(""),
 			MediaRoots: []string{root},
+			Library:    lib,
 		},
+		Tracking: &v1.TrackingDeps{Profiles: profiles, Library: lib},
 		Static: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			_, _ = w.Write([]byte("<!doctype html><title>spa</title>"))
 		}),
 	})
 	srv := httptest.NewServer(h)
 	t.Cleanup(srv.Close)
-	return &testEnv{srv: srv, configPath: configPath, root: root, stub: stub}
+	return &testEnv{srv: srv, configPath: configPath, root: root, stub: stub, queue: queue}
 }
 
 func (e *testEnv) configWritten() bool {
@@ -174,6 +189,22 @@ var protectedEndpoints = []struct{ method, path string }{
 	{"POST", "/api/v1/search"},
 	{"POST", "/api/v1/download"},
 	{"GET", "/api/v1/media/subtitles?path=/etc/passwd"},
+	{"GET", "/api/v1/language-profiles"},
+	{"POST", "/api/v1/language-profiles"},
+	{"GET", "/api/v1/language-profiles/x"},
+	{"PUT", "/api/v1/language-profiles/x"},
+	{"DELETE", "/api/v1/language-profiles/x"},
+	{"POST", "/api/v1/requests"},
+	{"GET", "/api/v1/media"},
+	{"GET", "/api/v1/media/x"},
+	{"DELETE", "/api/v1/media/x"},
+	{"POST", "/api/v1/media/moved"},
+	{"GET", "/api/v1/wanted"},
+	{"POST", "/api/v1/wanted/x/search"},
+	{"GET", "/api/v1/history"},
+	{"GET", "/api/v1/blocklist"},
+	{"POST", "/api/v1/blocklist"},
+	{"DELETE", "/api/v1/blocklist/x"},
 	{"GET", "/api/openapi.json"},
 	{"GET", "/api/docs"},
 	// Unknown /api paths must not reveal which routes exist.
