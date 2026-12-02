@@ -1,0 +1,21 @@
+# Air hot-reload configuration for Morse development.
+# Install: go install github.com/air-verse/air@latest
+# Run: make dev
+
+root = "."
+tmp_dir = "tmp"
+
+[build]
+  bin = "./tmp/morse"
+  cmd = "go build -o ./tmp/morse ./cmd/morse"
+  delay = 1000
+  exclude_dir = ["bin", "tmp", "web/ui", "vendor"]
+  exclude_regex = ["_test\\.go$"]
+  include_ext = ["go", "sql", "yaml"]
+  kill_delay = "1s"
+
+[log]
+  time = false
+
+[misc]
+  clean_on_exit = true

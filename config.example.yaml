@@ -1,0 +1,35 @@
+# Morse configuration. Every key can also be set with an environment
+# variable: MORSE_<SECTION>_<KEY>, e.g. MORSE_SERVER_PORT=8585.
+
+server:
+  host: "0.0.0.0"
+  port: 8585
+  # Reverse proxies in front of Morse (IPs or CIDRs). A request from one of
+  # them must carry X-Forwarded-For; otherwise the client counts as remote.
+  # trusted_proxies: ["172.18.0.0/16"]
+  # Extra host names under which browsers on your network may open Morse
+  # without logging in. IPs, localhost and .local/.lan names always work.
+  # allowed_hosts: ["morse.home.example.com"]
+
+database:
+  # path: /config/morse.db  # SQLite file; defaults to /config or ~/.config/morse
+
+log:
+  level: info   # debug, info, warn, error
+  format: json  # json or text
+
+# auth:
+#   api_key: "..."                 # generated and saved here on first run
+#   required: disabled_for_local   # or "enabled": everyone logs in
+#   username: ""                   # set the login in Settings → Security
+
+media:
+  # Folders Morse may write subtitles into. Use the same paths Pilot and
+  # Prism use for your library.
+  roots: ["/data"]
+  # ffprobe_path: ""  # empty searches $PATH; ffprobe detects embedded subtitle tracks
+
+# pulse:
+#   url: "http://localhost:9696"
+#   api_key: "pulse-api-key"
+#   api_key_file: /run/secrets/pulse_api_key  # alternative to api_key

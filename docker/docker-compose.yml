@@ -1,0 +1,46 @@
+# ============================================================================
+# Morse: subtitles for the Beacon media stack
+#
+#   1. Set the two host paths below.
+#   2. docker compose -f docker/docker-compose.yml up -d
+#   3. Open http://<this-host>:8585
+#
+# Morse saves each subtitle next to its video, so it needs the same media
+# folder as Pilot and Prism, mounted at the same path (/data).
+# ============================================================================
+
+services:
+  morse:
+    image: ghcr.io/beacon-stack/morse:latest
+    container_name: morse
+    restart: unless-stopped
+    ports:
+      - "8585:8585"                 # web UI and API
+    environment:
+      TZ: UTC                       # your timezone, e.g. America/New_York
+
+      # Folders Morse may write subtitles into. Use the paths Pilot and
+      # Prism see, not the host paths. Several folders: comma-separated.
+      MORSE_MEDIA_ROOTS: /data
+
+      # ── Optional: connect to Pulse ──────────────────────────────────────
+      # Morse registers itself with Pulse so Pilot and Prism can find it
+      # and ask for subtitles after each import. To turn it on, set the URL
+      # and uncomment the two lines below it.
+      MORSE_PULSE_URL: ""                         # e.g. http://192.168.1.10:9696
+      # MORSE_PULSE_API_KEY: <Pulse's API key>    # Pulse → Settings
+      # ADVERTISE_HOST: 192.168.1.10              # this host's address, so
+      #                                           # Pilot/Prism can reach Morse
+    volumes:
+      # Morse's database and settings. Keep it on a local disk.
+      - /path/to/config/morse:/config
+
+      # Your media library: the same folder you give Pilot and Prism at
+      # /data. It must be writable by uid 1000.
+      - /path/to/data:/data
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8585/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
