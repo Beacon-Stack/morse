@@ -1,0 +1,67 @@
+# Binaries — anchored to repo root so they do not match cmd/morse/.
+/morse
+bin/
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+# Ad-hoc dev binaries / scripts
+magnet-test
+
+# Build artifacts
+dist/
+
+# Test artifacts
+*.test
+*.out
+coverage.txt
+coverage.out
+
+# Go workspace
+go.work
+go.work.sum
+
+# Config with secrets — use config.example.yaml as template
+config.yaml
+*.db
+*.db-shm
+*.db-wal
+
+# Runtime data
+data/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Claude Code session data
+.claude/
+
+# Playwright MCP session artifacts
+.playwright-mcp/
+
+# Node
+web/ui/node_modules/
+web/ui/.vite/
+web/ui/coverage/
+web/ui/tsconfig.tsbuildinfo
+
+# Built frontend, embedded into the Go binary via //go:embed. Not
+# committed: run `make web` (the Docker and release builds do it for you).
+# placeholder.txt is tracked so the embed has a file in a fresh clone; it
+# is copied from web/ui/public on every frontend build.
+web/static/*
+!web/static/placeholder.txt
+
+# Air (hot reload)
+tmp/
+.air.toml
