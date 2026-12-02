@@ -23,12 +23,17 @@ import (
 
 	"github.com/beacon-stack/morse/internal/api"
 	"github.com/beacon-stack/morse/internal/api/middleware"
+	v1 "github.com/beacon-stack/morse/internal/api/v1"
 	"github.com/beacon-stack/morse/internal/api/ws"
 	"github.com/beacon-stack/morse/internal/config"
+	"github.com/beacon-stack/morse/internal/core/mediaprobe"
+	"github.com/beacon-stack/morse/internal/core/search"
 	"github.com/beacon-stack/morse/internal/db"
 	"github.com/beacon-stack/morse/internal/events"
 	"github.com/beacon-stack/morse/internal/pulse"
 	"github.com/beacon-stack/morse/internal/version"
+	"github.com/beacon-stack/morse/plugins/providers/gestdown"
+	"github.com/beacon-stack/morse/plugins/providers/podnapisi"
 	"github.com/beacon-stack/morse/web"
 )
 
@@ -154,6 +159,15 @@ func run() error {
 	wsHub := ws.NewHub(logger)
 	bus.Subscribe(wsHub.HandleEvent)
 
+	// ── Subtitle providers ────────────────────────────────────────────────
+	// Order is the order of preference when two results are equally good.
+	// Both need no account. Gestdown (TV only) is checked against the
+	// live service; Podnapisi's API is undocumented and unverified.
+	searchSvc := search.New(logger,
+		gestdown.New(nil, ""),
+		podnapisi.New(nil, ""),
+	)
+
 	// ── Pulse ─────────────────────────────────────────────────────────────
 	// Registration runs in the background (it retries for about two
 	// minutes when Pulse is down) so the HTTP server below is already
@@ -178,9 +192,15 @@ func run() error {
 		FFprobePath: ffprobePath,
 		WSHub:       wsHub,
 		PulseStatus: pulseMgr.Status,
-		LogSystem:   logSystem,
-		DockerLogs:  beaconlog.NewDockerLogsReader(),
-		Static:      web.ServeStatic(),
+		Subtitles: &v1.SubtitleDeps{
+			Search:     searchSvc,
+			Prober:     mediaprobe.New(ffprobePath),
+			MediaRoots: cfg.Media.Roots,
+			Bus:        bus,
+		},
+		LogSystem:  logSystem,
+		DockerLogs: beaconlog.NewDockerLogsReader(),
+		Static:     web.ServeStatic(),
 	})
 
 	addr := net.JoinHostPort(cfg.Server.Host, strconv.Itoa(cfg.Server.Port))

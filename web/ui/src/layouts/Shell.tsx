@@ -7,6 +7,7 @@ import {
   KeyRound,
   Languages,
   LogOut,
+  Search,
   Server,
   ShieldCheck,
 } from "lucide-react";
@@ -16,6 +17,7 @@ import { getAuthStatus, logout } from "@/lib/auth";
 
 const mainNav: NavItem[] = [
   { to: "/", icon: Bookmark, label: "Wanted" },
+  { to: "/search", icon: Search, label: "Search" },
   { to: "/history", icon: History, label: "History" },
   { to: "/blocklist", icon: Ban, label: "Blocklist" },
 ];
