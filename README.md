@@ -32,12 +32,59 @@ it without any manual wiring. It is inspired by Bazarr.
 - Login and API key authentication (the same model as Pilot)
 - Web UI: Search, Providers, System, Security and Logs pages
 
-## Planned
+## TODO
 
-- Providers that need an account: OpenSubtitles.com, SubDL
-- Language profiles and automatic selection above a match threshold
-- A "wanted" queue that keeps looking when nothing is found at first
-- Pilot and Prism asking Morse for subtitles after every import
+Where things stand and what is left, in build order. The full design is in
+[docs/plans/design.md](docs/plans/design.md).
+
+**Done**
+
+- [x] Phase 1: service skeleton, auth, Pulse registration, UI shell, CI and Docker image
+- [x] Phase 2: provider engine (search, scoring, download, file writing), Gestdown and Podnapisi, manual Search page
+
+**Next: phase 3, tracking and the wanted queue**
+
+- [ ] Install `sqlc` and add queries for the existing schema (`make generate`)
+- [ ] Language profiles: CRUD API, one default profile, match thresholds (90% episodes, 70% movies)
+- [ ] `POST /api/v1/requests`: "make sure this file has subtitles" for Pilot and Prism to call; idempotent on the file path
+- [ ] Track each video: record downloaded, existing and embedded subtitles so a language is not fetched twice
+- [ ] Wanted queue with a background worker: search now, retry with back-off when nothing is found
+- [ ] Automatic pick: download the best result above the profile's threshold
+- [ ] Upgrades: replace a subtitle Morse downloaded when a better match appears
+- [ ] History and blocklist APIs
+- [ ] `POST /api/v1/media/moved` and `DELETE /api/v1/media/{id}` so renames and deletions keep subtitles in step
+- [ ] Only overwrite subtitles Morse itself wrote (needs the tracking above)
+
+**Phase 4: UI**
+
+- [ ] Wanted, History and Blocklist pages (placeholders today)
+- [ ] Language Profiles page
+- [ ] Live updates over the WebSocket
+- [ ] Search page: pick the video from the library instead of pasting a file path
+- [ ] Check every page in a browser; so far the UI has only been through automated tests
+
+**Phase 5: Pilot and Prism**
+
+- [ ] Pilot: after an import, look Morse up in Pulse (`supports_subtitles`) and call `POST /requests` for each episode file
+- [ ] Prism: the same for movies
+- [ ] Both: tell Morse when a file is renamed or deleted
+- [ ] Contract tests on both sides for the `/requests` body
+
+**Providers**
+
+- [ ] **Verify Podnapisi against the live site.** It has only run against hand-written sample responses; record a real response as the test fixture and fix whatever differs
+- [ ] OpenSubtitles.com (needs an API key and login; daily download quota)
+- [ ] SubDL (needs an API key)
+- [ ] Store provider settings and credentials in the `providers` table, with a Providers page to edit and test them
+- [ ] A no-key source for movies that is verified (today only the unverified Podnapisi covers movies)
+
+**Housekeeping**
+
+- [ ] Vendor `web/ui/src/shared` with `git subtree` from `beacon-stack/web-shared`, as the sibling apps do; it is a plain copy today
+- [ ] Check that `ghcr.io/beacon-stack/morse` is public; a new package can default to private
+- [ ] Pulse: show Morse on the dashboard (it only knows media managers and download clients)
+- [ ] Pulse: `PULSE_AUTH_API_KEY` is ignored (Pulse generates its own key); its README documents the variable
+- [ ] Later: backfill subtitles for the existing library, subtitle badges in Pilot and Prism, language profiles managed in Pulse
 
 ## API in brief
 
