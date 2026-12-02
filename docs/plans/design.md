@@ -103,7 +103,15 @@ UI pages: Wanted (home), History, Providers, Language Profiles, Blocklist, Setti
 
 Each phase ends in something runnable. Work happens on feature branches.
 
-**Status:** phase 1 is built (branch `feat/skeleton`). Phases 2 onward are not started.
+**Status:** phases 1 and 2 are built. Phase 3 onward is not started.
+
+Phase 2 as built differs from the plan below in these ways:
+
+- **Providers**: Gestdown (key-less proxy over Addic7ed, TV only) was added and is verified against the live service. Podnapisi is built from subliminal's provider source and assumed response shapes; it is **unverified** because podnapisi.net was not reachable from the development machine. OpenSubtitles and SubDL (both need keys) are deferred.
+- **Providers are built in**, not rows in the `providers` table yet. The table and CRUD arrive with the first provider that needs credentials.
+- **Endpoints added**: `GET /api/v1/providers`, `POST /api/v1/search`, `POST /api/v1/download`, `GET /api/v1/media/subtitles`.
+- **Scoring**: subliminal's weights, with one change: release details only count once title, season and episode already match. With the original rule a wrong episode from the right release group scored 91%, above the 90% threshold.
+- **UI**: a manual Search page and a read-only Providers page were pulled forward from phase 4.
 
 1. **Skeleton** — repo, config, DB, auth, `/health`, logging, Pulse registration, empty UI shell, Makefile/CI/Docker. *Done when Morse shows up in Pulse's Services page and heartbeats.*
 2. **Provider engine** — provider interface, scoring, `subfile`, `mediaprobe`, OpenSubtitles first, then SubDL and Podnapisi; `POST /search` and `POST /download`. *Done when a curl call puts a correct `.en.srt` beside a real video.*

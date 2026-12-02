@@ -26,8 +26,11 @@ import (
 	"github.com/coder/websocket"
 
 	"github.com/beacon-stack/morse/internal/api/middleware"
+	v1 "github.com/beacon-stack/morse/internal/api/v1"
 	"github.com/beacon-stack/morse/internal/api/ws"
 	"github.com/beacon-stack/morse/internal/config"
+	"github.com/beacon-stack/morse/internal/core/mediaprobe"
+	"github.com/beacon-stack/morse/internal/core/search"
 )
 
 const (
@@ -45,6 +48,10 @@ const (
 type testEnv struct {
 	srv        *httptest.Server
 	configPath string
+	// root is the media folder the subtitle endpoints may use.
+	root string
+	// stub is the fake subtitle provider behind those endpoints.
+	stub *stubProvider
 }
 
 // strictSettings requires a login from every address. httptest clients
@@ -77,6 +84,16 @@ func newTestEnvWith(t *testing.T, apiKey string, settings middleware.AuthSetting
 	dir := t.TempDir()
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	configPath := filepath.Join(dir, "config.yaml")
+	// EvalSymlinks: the temp dir can itself be a symlink on some systems.
+	root, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	root = filepath.Join(root, "media")
+	if err := os.Mkdir(root, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	stub := newStubProvider()
 	h := NewRouter(RouterConfig{
 		Auth:         config.Secret(apiKey),
 		AuthSettings: settings,
@@ -84,15 +101,20 @@ func newTestEnvWith(t *testing.T, apiKey string, settings middleware.AuthSetting
 		Logger:       logger,
 		StartTime:    time.Now(),
 		DBPath:       filepath.Join(dir, "morse.db"),
-		MediaRoots:   []string{dir},
+		MediaRoots:   []string{root},
 		WSHub:        ws.NewHub(logger),
+		Subtitles: &v1.SubtitleDeps{
+			Search:     search.New(logger, stub),
+			Prober:     mediaprobe.New(""),
+			MediaRoots: []string{root},
+		},
 		Static: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			_, _ = w.Write([]byte("<!doctype html><title>spa</title>"))
 		}),
 	})
 	srv := httptest.NewServer(h)
 	t.Cleanup(srv.Close)
-	return &testEnv{srv: srv, configPath: configPath}
+	return &testEnv{srv: srv, configPath: configPath, root: root, stub: stub}
 }
 
 func (e *testEnv) configWritten() bool {
@@ -148,6 +170,10 @@ var protectedEndpoints = []struct{ method, path string }{
 	{"GET", authPath},
 	{"PUT", authPath},
 	{"GET", "/api/v1/ws"},
+	{"GET", "/api/v1/providers"},
+	{"POST", "/api/v1/search"},
+	{"POST", "/api/v1/download"},
+	{"GET", "/api/v1/media/subtitles?path=/etc/passwd"},
 	{"GET", "/api/openapi.json"},
 	{"GET", "/api/docs"},
 	// Unknown /api paths must not reveal which routes exist.

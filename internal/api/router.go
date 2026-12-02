@@ -40,6 +40,9 @@ type RouterConfig struct {
 	// non-nil, /api/v1/system/{logs,log-level} are registered.
 	LogSystem  *beaconlog.System
 	DockerLogs *beaconlog.DockerLogsReader
+	// Subtitles holds the provider search and file-writing services.
+	// Nil registers no subtitle endpoints (some tests).
+	Subtitles *v1.SubtitleDeps
 	// Static serves the embedded web UI for every path no API route
 	// matches. Nil serves no UI (tests).
 	Static http.Handler
@@ -122,6 +125,10 @@ func NewRouter(cfg RouterConfig) http.Handler {
 		FFprobePath: cfg.FFprobePath,
 		PulseStatus: cfg.PulseStatus,
 	})
+
+	if cfg.Subtitles != nil {
+		v1.RegisterSubtitleRoutes(humaAPI, *cfg.Subtitles)
+	}
 
 	if cfg.LogSystem != nil {
 		beaconlog.RegisterRoutesWithDocker(humaAPI, cfg.LogSystem, cfg.DockerLogs)

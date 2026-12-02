@@ -8,6 +8,8 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import Shell from "@/layouts/Shell";
 import ComingSoonPage from "@/pages/ComingSoonPage";
 import LoginPage from "@/pages/login/LoginPage";
+import SearchPage from "@/pages/search/SearchPage";
+import ProvidersPage from "@/pages/settings/providers/ProvidersPage";
 import SecurityPage from "@/pages/settings/security/SecurityPage";
 import SystemPage from "@/pages/settings/system/SystemPage";
 import LogsPage from "@/pages/settings/system/Logs";
@@ -55,16 +57,8 @@ export default function App() {
                     />
                   }
                 />
-                <Route
-                  path="settings/providers"
-                  element={
-                    <ComingSoonPage
-                      title="Providers"
-                      description="The sites Morse downloads subtitles from."
-                      detail="This page will let you add OpenSubtitles, SubDL and Podnapisi, enter their keys and test the connection."
-                    />
-                  }
-                />
+                <Route path="search" element={<SearchPage />} />
+                <Route path="settings/providers" element={<ProvidersPage />} />
                 <Route
                   path="settings/languages"
                   element={

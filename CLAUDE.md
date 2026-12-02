@@ -4,8 +4,9 @@ Morse is the Beacon stack's subtitle service (inspired by Bazarr). It
 registers with Pulse so Pilot (TV) and Prism (movies) can discover it, and
 it writes subtitle files next to the videos in the shared `/data` library.
 
-The design and build order are in `docs/plans/design.md`. Phase 1 (the
-skeleton) is done; providers, the wanted queue and the real UI pages are not.
+The design and build order are in `docs/plans/design.md`. Phases 1 (the
+skeleton) and 2 (provider engine: search, scoring, download, file writing)
+are done. Tracking, language profiles and the wanted queue are not.
 
 ## Layout
 
@@ -17,7 +18,14 @@ Standard Beacon Go app layout:
 - `internal/db/` — SQLite open + goose migrations (`migrations/`), sqlc queries (`queries/sqlite/`)
 - `internal/pulse/` — Pulse registration (background `Manager`)
 - `internal/events/` — in-process event bus
-- `internal/safedialer/` — SSRF-safe HTTP transports; use `Transport()` for every provider call
+- `internal/safedialer/` — SSRF-safe HTTP transports
+- `internal/core/` — the subtitle engine:
+  - `provider/` — the `Provider` interface and the shared HTTP `Client` (rate limit, size caps, back-off)
+  - `search/` — asks every provider, scores and sorts
+  - `scoring/` — match weights; `release/` — release-name parsing; `language/` — language codes
+  - `subfile/` — path checks, unzip, UTF-8 conversion, atomic write
+  - `mediaprobe/` — ffprobe (embedded tracks) and sidecar files
+- `plugins/providers/` — one package per subtitle site
 - `web/ui/` — React 19 + Vite + Tailwind v4 source; `web/static/` is the build output (not committed)
 
 The app name is the constant in `internal/version/version.go`. Port: 8585.
@@ -65,6 +73,41 @@ tests in `internal/api/middleware/`. When you add a protected surface
 Viper's `AutomaticEnv` silently ignores an env var whose key has neither a
 `SetDefault` nor a `BindEnv` in `internal/config/load.go`. When you add a
 setting, add it to `Load` **and** to `TestLoadFromEnv_Critical`.
+
+## Regression guard: file paths from the API
+
+Requests carry file paths, and Morse writes files. Every path from a
+request goes through `subfile.ResolveVideo` before anything else touches
+it, including before a provider is contacted. **Run `make test` before
+touching `internal/core/subfile/` or the path handling in
+`internal/api/v1/subtitles.go`.**
+
+- `TestResolveVideo_RejectsEscapes` — `..`, symlinked files and folders,
+  relative paths, sibling folders sharing the root's prefix.
+- `TestDownload_RefusesPathsOutsideMediaFolders` — the same through the
+  real router; also checks no provider download is spent on a refused path.
+- `TestSave_DoesNotOverwriteUnlessAsked` — an existing subtitle is the
+  person's file until the request says `overwrite`.
+- Provider subtitle IDs go into provider URLs, so they must pass
+  `provider.ValidID` (`TestDownload_RejectsUnsafeIDs`).
+
+## Adding a provider
+
+1. Confirm the site's API against its documentation or a recorded real
+   response, and save that response under `testdata/`. Say so in the package
+   comment if you could not (see `plugins/providers/podnapisi`).
+2. Build it on `provider.NewClient`; never use `http.DefaultClient`. The
+   default client refuses private addresses, so tests inject `srv.Client()`.
+3. Validate every ID with `provider.ValidID` before it enters a URL.
+4. Register it in `cmd/morse/main.go`. Order there is the tie-break order.
+
+## Scoring
+
+Weights and the reasoning are in the package comment of
+`internal/core/scoring`. `TestMaxAndThresholdAnchors` and
+`TestWrongEpisodeNeverBeatsRightEpisode` pin the two properties everything
+else relies on: the right video clears the default thresholds on identity
+alone, and release details can never rescue the wrong episode.
 
 ## Contracts with other services
 

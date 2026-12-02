@@ -9,28 +9,56 @@ them next to each video. It registers with
 [Pulse](https://github.com/beacon-stack/pulse) so the other apps can find
 it without any manual wiring. It is inspired by Bazarr.
 
-> **Status: early development.** The service skeleton works today: it
-> starts, registers with Pulse, serves its API and a web UI shell. Searching
-> for and downloading subtitles is not built yet. See
-> [docs/plans/design.md](docs/plans/design.md) for the design and build order.
+> **Status: early development.** Morse can search for a subtitle and save
+> it beside a video, on request (from the Search page or the API). It does
+> not yet do this on its own: tracking videos, language profiles and the
+> "wanted" queue are next. See [docs/plans/design.md](docs/plans/design.md).
 
 ## What works now
 
+- **Search and download**: scored results from every provider, best match
+  first; the chosen subtitle is converted to UTF-8 and saved as
+  `<video name>.<language>.srt` beside the video
+- **Providers that need no account**:
+  - **Gestdown** (Addic7ed's catalogue): TV episodes only
+  - **Podnapisi.NET**: TV episodes and movies. *Unverified*: its API is
+    undocumented and it has only been tested against assumed responses,
+    not the live site
+- **Existing subtitles**: lists the subtitle tracks inside a video (via
+  ffprobe) and the subtitle files beside it
 - Registers with Pulse as a `subtitle-manager` with the `supports_subtitles`
-  capability, and sends heartbeats
+  capability
 - REST API under `/api/v1/` with OpenAPI docs at `/api/docs`
 - Login and API key authentication (the same model as Pilot)
-- Web UI shell with System, Security and Logs pages
-- SQLite database with the full schema for providers, language profiles,
-  tracked videos, the wanted queue, history and the blocklist
+- Web UI: Search, Providers, System, Security and Logs pages
 
 ## Planned
 
-- Providers: OpenSubtitles.com, SubDL, Podnapisi
-- Detection of subtitle tracks already inside a video (ffprobe)
-- Language profiles, match scoring and upgrades
+- Providers that need an account: OpenSubtitles.com, SubDL
+- Language profiles and automatic selection above a match threshold
 - A "wanted" queue that keeps looking when nothing is found at first
 - Pilot and Prism asking Morse for subtitles after every import
+
+## API in brief
+
+```bash
+# Search (nothing is downloaded)
+curl -X POST http://localhost:8585/api/v1/search -H 'Content-Type: application/json' -d '{
+  "media_type": "episode", "title": "Breaking Bad", "tvdb_id": "81189",
+  "season": 1, "episode": 1, "languages": ["en"],
+  "file_path": "/data/tv/Breaking Bad/Season 01/Breaking.Bad.S01E01.1080p.BluRay.x264-CtrlHD.mkv"
+}'
+
+# Save one result beside the video
+curl -X POST http://localhost:8585/api/v1/download -H 'Content-Type: application/json' -d '{
+  "file_path": "/data/tv/Breaking Bad/Season 01/Breaking.Bad.S01E01.1080p.BluRay.x264-CtrlHD.mkv",
+  "provider": "gestdown", "subtitle_id": "<id from the search>", "language": "en"
+}'
+```
+
+Morse only reads videos and writes subtitles inside `MORSE_MEDIA_ROOTS`.
+An existing subtitle file is never replaced unless the request says
+`"overwrite": true`.
 
 ## Getting started
 

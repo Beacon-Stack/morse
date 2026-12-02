@@ -1,0 +1,53 @@
+{
+  "_comment": "HAND-WRITTEN, NOT RECORDED. Built from the field names subliminal's Podnapisi provider reads. Replace with a real response once podnapisi.net is reachable.",
+  "page": 1,
+  "all_pages": 2,
+  "data": [
+    {
+      "id": "AbC1",
+      "language": "en",
+      "flags": ["hearing_impaired"],
+      "url": "/subtitles/en-breaking-bad-2008-S01E01/AbC1",
+      "releases": ["Breaking.Bad.S01E01.720p.BluRay.x264-REWARD"],
+      "custom_releases": ["Breaking.Bad.S01E01.1080p.BluRay.x264-CtrlHD"],
+      "movie": {
+        "title": "Breaking Bad",
+        "type": "tv-series",
+        "year": 2008,
+        "episode_info": { "season": "1", "episode": "1" }
+      }
+    },
+    {
+      "id": "DeF2",
+      "language": "pt-BR",
+      "flags": [],
+      "url": "https://evil.example/phish",
+      "releases": [],
+      "custom_releases": [],
+      "movie": {
+        "title": "Breaking Bad",
+        "type": "tv-series",
+        "year": "2008",
+        "episode_info": { "season": 1, "episode": 1 }
+      }
+    },
+    {
+      "id": "movie9",
+      "language": "en",
+      "flags": [],
+      "url": "/subtitles/en-breaking-bad-the-movie/movie9",
+      "releases": [],
+      "custom_releases": [],
+      "movie": { "title": "Breaking Bad", "type": "movie", "year": 2008, "episode_info": {} }
+    },
+    {
+      "id": "../../etc/passwd",
+      "language": "en",
+      "flags": [],
+      "url": "",
+      "releases": [],
+      "custom_releases": [],
+      "movie": { "title": "Breaking Bad", "type": "tv-series", "year": 2008, "episode_info": { "season": 1, "episode": 1 } }
+    }
+  ]
+}
