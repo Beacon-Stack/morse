@@ -1,0 +1,31 @@
+# Release image built by GoReleaser (.goreleaser.yaml `dockers:` section).
+# GoReleaser's docker build context contains only the prebuilt binary; the
+# frontend is already embedded via go:embed by the `before:` hook that runs
+# `npm run build` ahead of the Go build. The full multi-stage build for
+# CI/main-branch images lives in docker/Dockerfile.
+FROM alpine:3.21
+
+# ca-certificates: outbound HTTPS to subtitle providers.
+# tzdata: correct local times in the UI.
+# ffmpeg: provides ffprobe, used to detect subtitle tracks inside video files.
+RUN apk add --no-cache ca-certificates tzdata ffmpeg && \
+    adduser -D -u 1000 morse
+
+COPY morse /usr/local/bin/morse
+
+# Beacon-stack-shaped defaults: override in the container's `environment:`
+# block for standalone use.
+ENV MORSE_DATABASE_PATH=/config/morse.db \
+    MORSE_PULSE_URL=http://pulse:9696 \
+    MORSE_MEDIA_ROOTS=/data \
+    MORSE_LOG_LEVEL=info \
+    TZ=UTC
+
+# /config holds the database and settings; /data is the media library.
+VOLUME ["/config"]
+
+EXPOSE 8585
+
+USER morse
+
+ENTRYPOINT ["/usr/local/bin/morse"]

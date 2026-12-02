@@ -1,0 +1,2 @@
+Keeps web/static non-empty so go:embed works before the frontend is built.
+Run `make web` to build the UI.

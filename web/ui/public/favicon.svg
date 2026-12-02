@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <circle cx="16" cy="16" r="16" fill="#f5a524"/>
+  <!-- dash dash: the letter M in Morse code -->
+  <rect x="6" y="14" width="8.5" height="4" rx="2" fill="#1a1206"/>
+  <rect x="17.5" y="14" width="8.5" height="4" rx="2" fill="#1a1206"/>
+</svg>
