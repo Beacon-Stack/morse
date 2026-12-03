@@ -120,3 +120,35 @@ var safeID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 
 // ValidID reports whether id is safe to place in a URL path segment.
 func ValidID(id string) bool { return safeID.MatchString(id) }
+
+// AccountStatus is what a provider reports about the signed-in account.
+type AccountStatus struct {
+	// DailyDownloads is how many subtitles the account may download a
+	// day; zero when the provider did not say.
+	DailyDownloads int
+	VIP            bool
+}
+
+// WithAccount is implemented by providers that need a person's account.
+type WithAccount interface {
+	Provider
+	// SetAccount gives the provider a username and password; empty
+	// values sign it out.
+	SetAccount(username, password string)
+	// Account returns the username in use; ok is false when none is set.
+	Account() (username string, ok bool)
+	// Ready reports whether the provider can be used; when it cannot,
+	// reason says what is missing, in words for a person.
+	Ready() (ready bool, reason string)
+	// SignIn checks the account against the provider.
+	SignIn(ctx context.Context) (AccountStatus, error)
+}
+
+// Errors from providers that need an account.
+var (
+	// ErrBadCredentials means the provider refused the username or
+	// password.
+	ErrBadCredentials = errors.New("the provider refused the username or password")
+	// ErrNotReady means the provider is missing an account or API key.
+	ErrNotReady = errors.New("the provider is not set up")
+)

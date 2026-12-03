@@ -12,6 +12,8 @@ type Config struct {
 	Auth     AuthConfig     `mapstructure:"auth"`
 	Media    MediaConfig    `mapstructure:"media"`
 	Pulse    PulseConfig    `mapstructure:"pulse"`
+	// OpenSubtitles holds settings for the OpenSubtitles.com provider.
+	OpenSubtitles OpenSubtitlesConfig `mapstructure:"opensubtitles"`
 
 	// ConfigFile is the path of the config file that was loaded, if any.
 	// Empty when running on defaults/env vars only.
@@ -85,4 +87,13 @@ type PulseConfig struct {
 	// Pulse's API key. When non-empty, its contents replace APIKey at
 	// load time.
 	APIKeyFile string `mapstructure:"api_key_file"`
+}
+
+// OpenSubtitlesConfig configures the OpenSubtitles.com provider. The
+// account (username and password) is not here: it is entered through the
+// API and kept in the database.
+type OpenSubtitlesConfig struct {
+	// APIKey replaces the application key built into Morse. It names the
+	// application to OpenSubtitles, not a person.
+	APIKey Secret `mapstructure:"api_key"`
 }

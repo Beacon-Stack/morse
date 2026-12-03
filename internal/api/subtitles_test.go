@@ -108,8 +108,10 @@ func TestProviders_List(t *testing.T) {
 	if err := json.Unmarshal([]byte(body), &got); err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != 1 || got[0].Name != "stub" || got[0].Label != "Stub Provider" ||
-		len(got[0].MediaTypes) != 1 || got[0].MediaTypes[0] != "episode" || got[0].RequiresKey {
+	// The stub, then OpenSubtitles (the one provider that needs an account).
+	if len(got) != 2 || got[0].Name != "stub" || got[0].Label != "Stub Provider" ||
+		len(got[0].MediaTypes) != 1 || got[0].MediaTypes[0] != "episode" || got[0].RequiresKey ||
+		got[1].Name != "opensubtitles" || !got[1].RequiresKey {
 		t.Fatalf("providers = %+v", got)
 	}
 	if strings.Contains(body, "throttled_until") {

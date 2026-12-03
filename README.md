@@ -25,6 +25,9 @@ it without any manual wiring. It is inspired by Bazarr.
   - **Podnapisi.NET**: TV episodes and movies. *Unverified*: its API is
     undocumented and it has only been tested against assumed responses,
     not the live site
+- **OpenSubtitles.com**: TV episodes and movies, with your own (free)
+  OpenSubtitles account; see [OpenSubtitles](#opensubtitles). Built from
+  its published API description; not yet run against the live service
 - **Language profiles**: which languages a video should have, and how
   good a match must be before it is downloaded automatically (90% for
   episodes, 70% for movies by default). Nothing is downloaded automatically
@@ -82,9 +85,11 @@ Where things stand and what is left, in build order. The full design is in
 **Providers**
 
 - [ ] **Verify Podnapisi against the live site.** It has only run against hand-written sample responses; record a real response as the test fixture and fix whatever differs
-- [ ] OpenSubtitles.com (needs an API key and login; daily download quota)
+- [x] OpenSubtitles.com (account entered through the API; waits out the daily download quota)
+- [ ] Run OpenSubtitles against the live service and register Morse's built-in API key (until then set `MORSE_OPENSUBTITLES_API_KEY`)
 - [ ] SubDL (needs an API key)
-- [ ] Store provider settings and credentials in the `providers` table, with a Providers page to edit and test them
+- [x] Store provider accounts in the `providers` table, with API endpoints to enter, test and remove them
+- [ ] A Providers page to enter and test accounts
 - [ ] A no-key source for movies that is verified (today only the unverified Podnapisi covers movies)
 
 **Housekeeping**
@@ -193,6 +198,7 @@ Morse runs with no configuration. Settings come from `config.yaml` (see
 | `MORSE_PULSE_URL` | none | Pulse address, e.g. `http://192.168.1.10:9696` |
 | `MORSE_PULSE_API_KEY` | none | Pulse's API key |
 | `MORSE_PULSE_API_KEY_FILE` | none | File holding Pulse's API key (Docker secrets) |
+| `MORSE_OPENSUBTITLES_API_KEY` | built in | Application key for OpenSubtitles.com, replacing the one built into Morse |
 | `ADVERTISE_HOST` | hostname | Address other apps use to reach Morse |
 | `MORSE_LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
 | `MORSE_LOG_FORMAT` | `json` | `json` or `text` |
@@ -213,6 +219,35 @@ Settings → Security. Scripts and other apps send the API key as the
 services, _ := pulseClient.DiscoverByCapability(ctx, "supports_subtitles")
 // services[0].APIURL is Morse's address; services[0].APIKey is its API key.
 ```
+
+## OpenSubtitles
+
+OpenSubtitles.com needs an account, and every download counts against
+that account's daily quota (a free account allows a small number a day;
+their site has the current figure). Create one at opensubtitles.com, then
+give Morse the username and password:
+
+```bash
+curl -X PUT http://localhost:8585/api/v1/providers/opensubtitles/account \
+  -H 'Content-Type: application/json' \
+  -d '{"username":"you","password":"your-password"}'
+```
+
+Morse signs in first and saves the account only if OpenSubtitles accepts
+it. `GET /api/v1/providers` shows whether the provider is ready;
+`POST /api/v1/providers/opensubtitles/account/test` signs in again;
+`DELETE /api/v1/providers/opensubtitles/account` forgets the account.
+
+When the day's quota is used up, Morse stops asking OpenSubtitles until
+the time it says the quota resets. Videos still missing a subtitle stay in
+the wanted queue and are picked up after that.
+
+**How the password is kept.** Morse has to send your password to
+OpenSubtitles, so it is stored as entered, in Morse's database. The
+database file is readable only by the user Morse runs as (mode 600), and
+no API endpoint or log line returns the password: only the username comes
+back. Use a password you use nowhere else. The application API key is a
+different thing: it names Morse, not you, and is not a secret.
 
 ## Privacy
 

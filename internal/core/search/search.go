@@ -138,6 +138,14 @@ func (s *Service) Search(ctx context.Context, req Request) (Response, error) {
 			outcomes[i].Status, outcomes[i].Detail = StatusSkipped, fmt.Sprintf("does not carry %s subtitles", q.MediaType)
 			continue
 		}
+		// A provider waiting for an account is not an error: say what is
+		// missing and leave it out.
+		if wa, ok := p.(provider.WithAccount); ok {
+			if ready, reason := wa.Ready(); !ready {
+				outcomes[i].Status, outcomes[i].Detail = StatusSkipped, reason
+				continue
+			}
+		}
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
