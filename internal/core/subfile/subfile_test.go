@@ -384,3 +384,132 @@ func TestSave_UnwritableFolder(t *testing.T) {
 		t.Fatal("expected an error writing into a read-only folder")
 	}
 }
+
+// ── Paths Morse keeps in its database ─────────────────────────────────────
+
+func TestResolveSubtitle_RejectsEscapes(t *testing.T) {
+	base, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := filepath.Join(base, "media")
+	write := func(p string) string {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	good := write(filepath.Join(root, "tv", "Show.en.srt"))
+	outside := write(filepath.Join(base, "outside.srt"))
+	video := write(filepath.Join(root, "tv", "Show.mkv"))
+	link := filepath.Join(root, "link.srt")
+	if err := os.Symlink(outside, link); err != nil {
+		t.Fatal(err)
+	}
+	sibling := write(filepath.Join(base, "media-other", "x.srt"))
+
+	if got, err := ResolveSubtitle([]string{root}, good); err != nil || got != good {
+		t.Fatalf("a subtitle in the library: %q, %v", got, err)
+	}
+	for name, p := range map[string]string{
+		"outside":         outside,
+		"dot-dot":         filepath.Join(root, "..", "outside.srt"),
+		"symlink":         link,
+		"relative":        "media/tv/Show.en.srt",
+		"sibling":         sibling,
+		"not a subtitle":  video,
+		"system file":     "/etc/passwd",
+		"folder":          filepath.Join(root, "tv"),
+		"missing outside": filepath.Join(base, "nope.srt"),
+		"empty":           "",
+	} {
+		if got, err := ResolveSubtitle([]string{root}, p); err == nil {
+			t.Errorf("%s: resolved to %q; want it refused", name, got)
+		}
+	}
+	if _, err := ResolveSubtitle([]string{root}, filepath.Join(root, "tv", "gone.srt")); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("missing inside the library: %v; want os.ErrNotExist", err)
+	}
+}
+
+func TestFormerVideo(t *testing.T) {
+	base, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	real := filepath.Join(base, "disk", "media")
+	if err := os.MkdirAll(filepath.Join(real, "tv"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// The media root is itself a symlink, as with /data -> /mnt/pool/media.
+	root := filepath.Join(base, "data")
+	if err := os.Symlink(real, root); err != nil {
+		t.Fatal(err)
+	}
+
+	// The folder the video was in is gone too; the record holds the
+	// symlink-free path, so that form must be offered.
+	got, err := FormerVideo([]string{root}, filepath.Join(root, "tv", "Old Folder", "Show.mkv"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := filepath.Join(real, "tv", "Old Folder", "Show.mkv")
+	found := false
+	for _, p := range got {
+		found = found || p == want
+	}
+	if !found {
+		t.Errorf("FormerVideo = %v; want it to include %s", got, want)
+	}
+
+	for name, p := range map[string]string{
+		"outside":     filepath.Join(base, "elsewhere", "Show.mkv"),
+		"dot-dot":     filepath.Join(root, "..", "Show.mkv"),
+		"relative":    "data/tv/Show.mkv",
+		"not a video": filepath.Join(root, "tv", "notes.txt"),
+		"sibling":     filepath.Join(base, "data-other", "Show.mkv"),
+		"empty":       "",
+	} {
+		if got, err := FormerVideo([]string{root}, p); err == nil {
+			t.Errorf("%s: %v; want it refused", name, got)
+		}
+	}
+}
+
+func TestMove_NeverReplaces(t *testing.T) {
+	dir := t.TempDir()
+	src := filepath.Join(dir, "a.en.srt")
+	dst := filepath.Join(dir, "b.en.srt")
+	if err := os.WriteFile(src, []byte("moved"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(dst, []byte("already here"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := Move(src, dst); !errors.Is(err, ErrExists) {
+		t.Fatalf("Move onto an existing file: %v; want ErrExists", err)
+	}
+	if got, _ := os.ReadFile(dst); string(got) != "already here" {
+		t.Fatalf("REGRESSION: Move replaced a file: %q", got)
+	}
+	if _, err := os.Stat(src); err != nil {
+		t.Fatal("the source was lost when the move was refused")
+	}
+
+	if err := os.Remove(dst); err != nil {
+		t.Fatal(err)
+	}
+	if err := Move(src, dst); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(dst); string(got) != "moved" {
+		t.Errorf("after Move: %q", got)
+	}
+	if _, err := os.Stat(src); err == nil {
+		t.Error("the source is still there after a move")
+	}
+}

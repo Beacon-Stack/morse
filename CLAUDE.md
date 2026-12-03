@@ -5,8 +5,10 @@ registers with Pulse so Pilot (TV) and Prism (movies) can discover it, and
 it writes subtitle files next to the videos in the shared `/data` library.
 
 The design and build order are in `docs/plans/design.md`. Phases 1 (the
-skeleton) and 2 (provider engine: search, scoring, download, file writing)
-are done. Tracking, language profiles and the wanted queue are not.
+skeleton), 2 (provider engine: search, scoring, download, file writing) and
+most of 3 (language profiles, tracking, the wanted queue, history,
+blocklist) are done. Upgrades, the UI for phase 3 and the Pilot/Prism hooks
+are not.
 
 ## Layout
 
@@ -25,6 +27,9 @@ Standard Beacon Go app layout:
   - `scoring/` — match weights; `release/` — release-name parsing; `language/` — language codes
   - `subfile/` — path checks, unzip, UTF-8 conversion, atomic write
   - `mediaprobe/` — ffprobe (embedded tracks) and sidecar files
+  - `profile/` — language profiles (one is the default)
+  - `library/` — tracked videos, their subtitles, wanted rows, history, blocklist
+  - `wanted/` — the queue worker: search, automatic pick, back-off
 - `plugins/providers/` — one package per subtitle site
 - `web/ui/` — React 19 + Vite + Tailwind v4 source; `web/static/` is the build output (not committed)
 
@@ -39,6 +44,9 @@ make test           # go test ./...
 make check          # lint + Go tests + frontend typecheck + frontend tests
 make generate       # sqlc generate (needs sqlc installed)
 ```
+
+After changing a migration or a file in `internal/db/queries/sqlite/`, run
+`make generate` and commit `internal/db/generated/` with it.
 
 ## Conventions
 
@@ -90,6 +98,36 @@ touching `internal/core/subfile/` or the path handling in
   person's file until the request says `overwrite`.
 - Provider subtitle IDs go into provider URLs, so they must pass
   `provider.ValidID` (`TestDownload_RejectsUnsafeIDs`).
+- `TestRequests_RefusePathsOutsideMediaFolders` — the same refusals for
+  `POST /requests` and `POST /media/moved`.
+- Paths read back from the database are not trusted either: a video path
+  goes through `ResolveVideo` again before a search or a write, and a
+  subtitle path through `subfile.ResolveSubtitle` before it is renamed or
+  removed (`TestResolveSubtitle_RejectsEscapes`). `subfile.FormerVideo`
+  results are lookup keys only; never open them.
+
+## Regression guard: Morse does not replace or remove other people's files
+
+The wanted queue writes subtitles without being asked, so these hold
+whatever else changes. **Run `make test` before touching
+`internal/core/wanted/` or `internal/core/library/`.**
+
+- The queue always saves with `Overwrite: false`
+  (`TestPass_NeverOverwritesAnExistingSubtitle`).
+- Nothing under the profile's threshold is downloaded
+  (`TestPass_BelowThresholdIsNotDownloaded`).
+- A move never lands on an existing file (`TestMove_NeverReplaces`,
+  `TestMoved_RenamesSubtitlesAndNeverReplaces`).
+- Only `origin = downloaded` files are ever deleted
+  (`TestDelete_OnlyRemovesFilesMorseWrote`).
+
+## Database access
+
+SQLite runs on one connection (`internal/db/db.go`). Inside a transaction,
+use only the transaction's queries (`q.WithTx`); a call on the plain handle
+waits forever for the connection the transaction holds. Read what the
+transaction needs (profile, disk state, ffprobe) before it begins. See the
+package comment of `internal/core/library`.
 
 ## Adding a provider
 

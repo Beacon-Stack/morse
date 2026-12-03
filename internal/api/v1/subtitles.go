@@ -3,6 +3,7 @@ package v1
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -11,6 +12,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/beacon-stack/morse/internal/core/language"
+	"github.com/beacon-stack/morse/internal/core/library"
 	"github.com/beacon-stack/morse/internal/core/mediaprobe"
 	"github.com/beacon-stack/morse/internal/core/provider"
 	"github.com/beacon-stack/morse/internal/core/release"
@@ -27,6 +29,9 @@ type SubtitleDeps struct {
 	// MediaRoots are the folders file paths in requests must be inside.
 	MediaRoots []string
 	Bus        *events.Bus
+	// Library, when set, is told about subtitles saved by hand so a
+	// tracked video's records stay in step with its folder.
+	Library *library.Service
 }
 
 // searchTimeout bounds one search across all providers and languages. It
@@ -294,6 +299,17 @@ func RegisterSubtitleRoutes(api huma.API, deps SubtitleDeps) {
 				return nil, huma.Error502BadGateway("The provider's download was not a usable subtitle: " + err.Error())
 			}
 			return nil, huma.Error500InternalServerError("Could not save the subtitle file.", err)
+		}
+
+		if deps.Library != nil {
+			// The file is saved either way; a failure here is repaired the
+			// next time the video is synced with its folder.
+			if err := deps.Library.RecordManualDownload(ctx, videoPath, library.Download{
+				Path: saved.Path, Language: lang, Forced: b.Forced, HearingImpaired: b.HearingImpaired,
+				Provider: b.Provider, ProviderSubtitleID: b.SubtitleID,
+			}); err != nil {
+				slog.Warn("subtitle saved but not recorded", "path", saved.Path, "error", err)
+			}
 		}
 
 		if deps.Bus != nil {

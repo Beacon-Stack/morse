@@ -121,6 +121,99 @@ func inside(roots []string, real string) bool {
 	return false
 }
 
+// ResolveSubtitle checks that path names an existing subtitle file inside
+// one of the media roots and returns its real, symlink-free path. Morse
+// keeps subtitle paths in its database; they go through this before a file
+// is renamed or removed, so a tampered or stale row cannot point Morse at
+// a file outside the library.
+func ResolveSubtitle(roots []string, path string) (string, error) {
+	if path == "" || !filepath.IsAbs(path) || strings.ContainsRune(path, 0) {
+		return "", fmt.Errorf("%w: an absolute path is required", ErrOutsideRoots)
+	}
+	if !IsSubtitleExt(filepath.Ext(path)) {
+		return "", ErrNotSubtitle
+	}
+	real, err := filepath.EvalSymlinks(filepath.Clean(path))
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) && lexicallyInside(roots, filepath.Clean(path)) {
+			return "", fmt.Errorf("subtitle file not found: %w", os.ErrNotExist)
+		}
+		return "", ErrOutsideRoots
+	}
+	if !inside(roots, real) {
+		return "", ErrOutsideRoots
+	}
+	st, err := os.Lstat(real)
+	if err != nil || !st.Mode().IsRegular() || !IsSubtitleExt(filepath.Ext(real)) {
+		return "", ErrNotSubtitle
+	}
+	return real, nil
+}
+
+// FormerVideo checks a path where a video used to be (it has since been
+// renamed or deleted, so ResolveVideo cannot be used) and returns the
+// forms it may be recorded under: the cleaned path, and the path with the
+// part of it that still exists resolved through symlinks.
+//
+// The result is for looking a video up in Morse's records. It names no
+// file that exists and must not be opened, written or removed.
+func FormerVideo(roots []string, path string) ([]string, error) {
+	if path == "" || !filepath.IsAbs(path) || strings.ContainsRune(path, 0) {
+		return nil, fmt.Errorf("%w: an absolute path is required", ErrOutsideRoots)
+	}
+	if !release.IsVideoFile(path) {
+		return nil, ErrNotVideo
+	}
+	clean := filepath.Clean(path)
+	lexical := lexicallyInside(roots, clean)
+
+	// Resolve the deepest folder that still exists and re-attach the rest.
+	resolved := ""
+	rest := filepath.Base(clean)
+	for dir := filepath.Dir(clean); ; dir = filepath.Dir(dir) {
+		if real, err := filepath.EvalSymlinks(dir); err == nil {
+			resolved = filepath.Join(real, rest)
+			break
+		}
+		if dir == filepath.Dir(dir) {
+			break
+		}
+		rest = filepath.Join(filepath.Base(dir), rest)
+	}
+	var out []string
+	if lexical {
+		out = append(out, clean)
+	}
+	if resolved != "" && inside(roots, resolved) && (len(out) == 0 || out[0] != resolved) {
+		out = append(out, resolved)
+	}
+	if len(out) == 0 {
+		return nil, ErrOutsideRoots
+	}
+	return out, nil
+}
+
+// Move renames a subtitle file without ever replacing another file: when
+// something is already at dst it returns ErrExists and leaves both alone.
+// Both paths must already be checked against the media roots.
+func Move(src, dst string) error {
+	err := os.Link(src, dst)
+	switch {
+	case err == nil:
+		return os.Remove(src)
+	case errors.Is(err, os.ErrExist):
+		return fmt.Errorf("%w: %s", ErrExists, filepath.Base(dst))
+	}
+	// Filesystems without hard links: check, then rename.
+	if _, err := os.Lstat(dst); err == nil {
+		return fmt.Errorf("%w: %s", ErrExists, filepath.Base(dst))
+	}
+	if err := os.Rename(src, dst); err != nil {
+		return fmt.Errorf("moving subtitle file: %w", err)
+	}
+	return nil
+}
+
 // ── Naming ────────────────────────────────────────────────────────────────
 
 // Options describe the subtitle being saved.

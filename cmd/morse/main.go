@@ -26,8 +26,11 @@ import (
 	v1 "github.com/beacon-stack/morse/internal/api/v1"
 	"github.com/beacon-stack/morse/internal/api/ws"
 	"github.com/beacon-stack/morse/internal/config"
+	"github.com/beacon-stack/morse/internal/core/library"
 	"github.com/beacon-stack/morse/internal/core/mediaprobe"
+	"github.com/beacon-stack/morse/internal/core/profile"
 	"github.com/beacon-stack/morse/internal/core/search"
+	"github.com/beacon-stack/morse/internal/core/wanted"
 	"github.com/beacon-stack/morse/internal/db"
 	"github.com/beacon-stack/morse/internal/events"
 	"github.com/beacon-stack/morse/internal/pulse"
@@ -168,6 +171,23 @@ func run() error {
 		podnapisi.New(nil, ""),
 	)
 
+	// ── Tracking and the wanted queue ─────────────────────────────────────
+	prober := mediaprobe.New(ffprobePath)
+	profiles := profile.New(database.SQL)
+	lib := library.New(database.SQL, profiles, prober, cfg.Media.Roots, bus, logger)
+	queue := wanted.New(lib, searchSvc, bus, logger)
+	queueCtx, stopQueue := context.WithCancel(context.Background())
+	queueDone := make(chan struct{})
+	go func() {
+		defer close(queueDone)
+		queue.Run(queueCtx)
+	}()
+	// Stop the worker before the database closes (defers run in reverse).
+	defer func() {
+		stopQueue()
+		<-queueDone
+	}()
+
 	// ── Pulse ─────────────────────────────────────────────────────────────
 	// Registration runs in the background (it retries for about two
 	// minutes when Pulse is down) so the HTTP server below is already
@@ -194,10 +214,12 @@ func run() error {
 		PulseStatus: pulseMgr.Status,
 		Subtitles: &v1.SubtitleDeps{
 			Search:     searchSvc,
-			Prober:     mediaprobe.New(ffprobePath),
+			Prober:     prober,
 			MediaRoots: cfg.Media.Roots,
 			Bus:        bus,
+			Library:    lib,
 		},
+		Tracking:   &v1.TrackingDeps{Profiles: profiles, Library: lib, Queue: queue},
 		LogSystem:  logSystem,
 		DockerLogs: beaconlog.NewDockerLogsReader(),
 		Static:     web.ServeStatic(),
