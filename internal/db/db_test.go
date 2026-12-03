@@ -1,6 +1,7 @@
 package db
 
 import (
+	"os"
 	"path/filepath"
 	"sort"
 	"testing"
@@ -145,5 +146,31 @@ func TestMigrate_DownAndUp(t *testing.T) {
 	}
 	if err := Migrate(d.SQL); err != nil {
 		t.Fatalf("up after down: %v", err)
+	}
+}
+
+// The database holds provider passwords, so only its owner may read it,
+// including a file left wide open by an earlier version.
+func TestOpen_RestrictsFileMode(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "morse.db")
+	if err := os.WriteFile(path, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	d, err := Open(config.DatabaseConfig{Path: path})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	if err := Migrate(d.SQL); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{path, path + "-wal", path + "-shm"} {
+		info, err := os.Stat(p)
+		if err != nil {
+			continue // not every journal file exists at every moment
+		}
+		if mode := info.Mode().Perm(); mode != 0o600 {
+			t.Errorf("%s has mode %o, want 600", filepath.Base(p), mode)
+		}
 	}
 }
