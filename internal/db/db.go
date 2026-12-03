@@ -5,6 +5,8 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"os"
+	"strings"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -48,7 +50,22 @@ func Open(cfg config.DatabaseConfig) (*DB, error) {
 		return nil, fmt.Errorf("pinging sqlite database: %w", err)
 	}
 
+	restrictMode(cfg.Path)
 	return &DB{SQL: sqlDB}, nil
+}
+
+// restrictMode makes the database readable by its owner only: it holds
+// provider passwords and the API key. SQLite gives the -wal and -shm
+// files it creates later the database's mode; ones left from an earlier
+// run are tightened here too. Failure is not fatal (a read-only mount,
+// say): the database still works.
+func restrictMode(path string) {
+	if path == ":memory:" || strings.HasPrefix(path, "file:") {
+		return
+	}
+	for _, p := range []string{path, path + "-wal", path + "-shm"} {
+		_ = os.Chmod(p, 0o600)
+	}
 }
 
 // Close closes the underlying database connection.

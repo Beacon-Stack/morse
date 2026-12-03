@@ -121,6 +121,23 @@ whatever else changes. **Run `make test` before touching
 - Only `origin = downloaded` files are ever deleted
   (`TestDelete_OnlyRemovesFilesMorseWrote`).
 
+## Regression guard: provider passwords
+
+OpenSubtitles needs a person's account, and Morse stores the password as
+entered (`internal/core/accounts`; the package comment says why). What
+protects it:
+
+- No endpoint returns it and no error or log line carries it:
+  `TestProviderAccount_EnterTestAndForget`,
+  `TestErrorsDoNotCarryThePassword`, `TestStored_UnreadableSettingsDoNotLeak`.
+- The database file is mode 600 (`TestOpen_RestrictsFileMode`).
+- An account is saved only after the provider accepts it, and refused
+  credentials are not sent again
+  (`TestSet_SavesOnlyAnAccountTheProviderAccepts`,
+  `TestLogin_BadCredentialsAreNotSentAgain`).
+- The password and token go to the API host only, never with the request
+  for the subtitle file (`TestDownload`).
+
 ## Database access
 
 SQLite runs on one connection (`internal/db/db.go`). Inside a transaction,

@@ -1,0 +1,61 @@
+{
+  "total_pages": 1,
+  "total_count": 1,
+  "per_page": 60,
+  "page": 1,
+  "data": [
+    {
+      "id": "6003",
+      "type": "subtitle",
+      "attributes": {
+        "subtitle_id": "6003",
+        "language": "en",
+        "download_count": 1200,
+        "new_download_count": 40,
+        "hearing_impaired": false,
+        "hd": true,
+        "fps": 23.976,
+        "votes": 2,
+        "points": 0,
+        "ratings": 8.0,
+        "from_trusted": true,
+        "foreign_parts_only": false,
+        "ai_translated": false,
+        "machine_translated": false,
+        "upload_date": "2020-02-09T13:59:42Z",
+        "release": "castle.rock.s01e03.webrip.x264-tbs",
+        "comments": "",
+        "legacy_subtitle_id": 2008,
+        "uploader": {
+          "uploader_id": 5,
+          "name": "someone",
+          "rank": "Trusted member"
+        },
+        "feature_details": {
+          "feature_id": 38367,
+          "feature_type": "Episode",
+          "year": 2018,
+          "title": "Local Color",
+          "movie_name": "Castle Rock - S01E03  Local Color",
+          "imdb_id": 7213450,
+          "tmdb_id": 1506204,
+          "season_number": 1,
+          "episode_number": 3,
+          "parent_imdb_id": 6548228,
+          "parent_title": "Castle Rock",
+          "parent_tmdb_id": 71116,
+          "parent_feature_id": 38163
+        },
+        "url": "https://www.opensubtitles.com/en/subtitles/legacy/2008",
+        "related_links": [],
+        "files": [
+          {
+            "file_id": 2001,
+            "cd_number": 1,
+            "file_name": "castle.rock.s01e03.webrip.x264-tbs"
+          }
+        ]
+      }
+    }
+  ]
+}

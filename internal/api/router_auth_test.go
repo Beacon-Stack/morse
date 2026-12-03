@@ -29,12 +29,14 @@ import (
 	v1 "github.com/beacon-stack/morse/internal/api/v1"
 	"github.com/beacon-stack/morse/internal/api/ws"
 	"github.com/beacon-stack/morse/internal/config"
+	"github.com/beacon-stack/morse/internal/core/accounts"
 	"github.com/beacon-stack/morse/internal/core/library"
 	"github.com/beacon-stack/morse/internal/core/mediaprobe"
 	"github.com/beacon-stack/morse/internal/core/profile"
 	"github.com/beacon-stack/morse/internal/core/search"
 	"github.com/beacon-stack/morse/internal/core/wanted"
 	"github.com/beacon-stack/morse/internal/testutil"
+	"github.com/beacon-stack/morse/plugins/providers/opensubtitles"
 )
 
 const (
@@ -58,6 +60,9 @@ type testEnv struct {
 	stub *stubProvider
 	// queue is the wanted-queue worker; it only runs when a test calls Pass.
 	queue *wanted.Worker
+	// openSubs is the fake OpenSubtitles service behind the account
+	// endpoints; it accepts only the password "right".
+	openSubs *fakeOpenSubtitles
 }
 
 // strictSettings requires a login from every address. httptest clients
@@ -100,7 +105,8 @@ func newTestEnvWith(t *testing.T, apiKey string, settings middleware.AuthSetting
 		t.Fatal(err)
 	}
 	stub := newStubProvider()
-	searchSvc := search.New(logger, stub)
+	openSubs := newFakeOpenSubtitles(t)
+	searchSvc := search.New(logger, stub, opensubtitles.New(openSubs.srv.Client(), openSubs.srv.URL, "test-app-key"))
 	sqlDB := testutil.DB(t)
 	profiles := profile.New(sqlDB)
 	lib := library.New(sqlDB, profiles, mediaprobe.New(""), []string{root}, nil, logger)
@@ -121,6 +127,7 @@ func newTestEnvWith(t *testing.T, apiKey string, settings middleware.AuthSetting
 			Prober:     mediaprobe.New(""),
 			MediaRoots: []string{root},
 			Library:    lib,
+			Accounts:   accounts.New(sqlDB, searchSvc.Providers()),
 		},
 		Tracking: &v1.TrackingDeps{Profiles: profiles, Library: lib},
 		Static: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -129,7 +136,7 @@ func newTestEnvWith(t *testing.T, apiKey string, settings middleware.AuthSetting
 	})
 	srv := httptest.NewServer(h)
 	t.Cleanup(srv.Close)
-	return &testEnv{srv: srv, configPath: configPath, root: root, stub: stub, queue: queue}
+	return &testEnv{srv: srv, configPath: configPath, root: root, stub: stub, queue: queue, openSubs: openSubs}
 }
 
 func (e *testEnv) configWritten() bool {
@@ -186,6 +193,9 @@ var protectedEndpoints = []struct{ method, path string }{
 	{"PUT", authPath},
 	{"GET", "/api/v1/ws"},
 	{"GET", "/api/v1/providers"},
+	{"PUT", "/api/v1/providers/opensubtitles/account"},
+	{"POST", "/api/v1/providers/opensubtitles/account/test"},
+	{"DELETE", "/api/v1/providers/opensubtitles/account"},
 	{"POST", "/api/v1/search"},
 	{"POST", "/api/v1/download"},
 	{"GET", "/api/v1/media/subtitles?path=/etc/passwd"},

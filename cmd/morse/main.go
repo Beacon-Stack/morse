@@ -26,6 +26,7 @@ import (
 	v1 "github.com/beacon-stack/morse/internal/api/v1"
 	"github.com/beacon-stack/morse/internal/api/ws"
 	"github.com/beacon-stack/morse/internal/config"
+	"github.com/beacon-stack/morse/internal/core/accounts"
 	"github.com/beacon-stack/morse/internal/core/library"
 	"github.com/beacon-stack/morse/internal/core/mediaprobe"
 	"github.com/beacon-stack/morse/internal/core/profile"
@@ -36,6 +37,7 @@ import (
 	"github.com/beacon-stack/morse/internal/pulse"
 	"github.com/beacon-stack/morse/internal/version"
 	"github.com/beacon-stack/morse/plugins/providers/gestdown"
+	"github.com/beacon-stack/morse/plugins/providers/opensubtitles"
 	"github.com/beacon-stack/morse/plugins/providers/podnapisi"
 	"github.com/beacon-stack/morse/web"
 )
@@ -164,12 +166,19 @@ func run() error {
 
 	// ── Subtitle providers ────────────────────────────────────────────────
 	// Order is the order of preference when two results are equally good.
-	// Both need no account. Gestdown (TV only) is checked against the
-	// live service; Podnapisi's API is undocumented and unverified.
+	// Gestdown (TV only) and Podnapisi need no account; Gestdown is
+	// checked against the live service, Podnapisi's API is undocumented
+	// and unverified. OpenSubtitles stays out of searches until a person
+	// enters their account.
 	searchSvc := search.New(logger,
 		gestdown.New(nil, ""),
+		opensubtitles.New(nil, "", cfg.OpenSubtitles.APIKey.Value()),
 		podnapisi.New(nil, ""),
 	)
+	accountSvc := accounts.New(database.SQL, searchSvc.Providers())
+	if err := accountSvc.Load(context.Background()); err != nil {
+		logger.Warn("could not load a provider account; enter it again", "error", err)
+	}
 
 	// ── Tracking and the wanted queue ─────────────────────────────────────
 	prober := mediaprobe.New(ffprobePath)
@@ -218,6 +227,7 @@ func run() error {
 			MediaRoots: cfg.Media.Roots,
 			Bus:        bus,
 			Library:    lib,
+			Accounts:   accountSvc,
 		},
 		Tracking:   &v1.TrackingDeps{Profiles: profiles, Library: lib, Queue: queue},
 		LogSystem:  logSystem,

@@ -1,6 +1,7 @@
 package provider
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -110,28 +111,65 @@ func (e *StatusError) Error() string {
 	return fmt.Sprintf("%s returned HTTP %d", e.Provider, e.Status)
 }
 
-// Get requests path (which starts with "/" and is already escaped) and
-// returns the body, capped at maxBytes. 404 is ErrNotFound; 429 and 423
-// throttle the provider and return a *ThrottledError.
-func (c *Client) Get(ctx context.Context, path string, accept string, maxBytes int64) ([]byte, http.Header, error) {
+// Call is one request to a provider.
+type Call struct {
+	// Method defaults to GET.
+	Method string
+	// Path starts with "/" and is already escaped; it is appended to the
+	// client's base URL.
+	Path string
+	// URL, when set, is requested instead of base URL + Path. It is for
+	// links a provider hands back, such as a download address.
+	URL string
+	// Header is added to the request. A User-Agent here replaces Morse's.
+	Header http.Header
+	// Body is sent as is.
+	Body []byte
+	// MaxBytes caps the response body; zero means MaxJSONBytes.
+	MaxBytes int64
+}
+
+// Reply is a provider's answer to a Call, whatever its status.
+type Reply struct {
+	Status int
+	Header http.Header
+	Body   []byte
+}
+
+// Do sends one request and returns the answer without judging its status,
+// for providers whose error answers carry meaning. It refuses to send
+// while the provider is throttled and keeps to the request rate.
+func (c *Client) Do(ctx context.Context, call Call) (*Reply, error) {
 	c.mu.Lock()
 	until, reason := c.throttledUntil, c.throttleReason
 	c.mu.Unlock()
 	if c.now().Before(until) {
-		return nil, nil, &ThrottledError{Provider: c.name, Until: until, Reason: reason}
+		return nil, &ThrottledError{Provider: c.name, Until: until, Reason: reason}
 	}
 
 	if err := c.limiter.Wait(ctx); err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+path, nil)
+	method := call.Method
+	if method == "" {
+		method = http.MethodGet
+	}
+	target := call.URL
+	if target == "" {
+		target = c.baseURL + call.Path
+	}
+	var body io.Reader
+	if call.Body != nil {
+		body = bytes.NewReader(call.Body)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, target, body)
 	if err != nil {
-		return nil, nil, fmt.Errorf("%s: building request: %w", c.name, err)
+		return nil, fmt.Errorf("%s: building request: %w", c.name, err)
 	}
 	req.Header.Set("User-Agent", UserAgent())
-	if accept != "" {
-		req.Header.Set("Accept", accept)
+	for k, vs := range call.Header {
+		req.Header[k] = vs
 	}
 
 	resp, err := c.http.Do(req)
@@ -142,32 +180,62 @@ func (c *Client) Get(ctx context.Context, path string, accept string, maxBytes i
 		if errors.As(err, &urlErr) {
 			err = urlErr.Err
 		}
-		return nil, nil, fmt.Errorf("%s: %w", c.name, err)
+		return nil, fmt.Errorf("%s: %w", c.name, err)
 	}
 	defer resp.Body.Close()
 
+	maxBytes := call.MaxBytes
+	if maxBytes <= 0 {
+		maxBytes = MaxJSONBytes
+	}
+	data, err := io.ReadAll(io.LimitReader(resp.Body, maxBytes+1))
+	if err != nil {
+		return nil, fmt.Errorf("%s: reading response: %w", c.name, err)
+	}
+	if int64(len(data)) > maxBytes {
+		return nil, fmt.Errorf("%s: response is larger than %d bytes", c.name, maxBytes)
+	}
+	return &Reply{Status: resp.StatusCode, Header: resp.Header, Body: data}, nil
+}
+
+// ThrottleUntil stops requests to the provider until the given time, for
+// back-offs only the provider's own code can read (a daily quota, say).
+func (c *Client) ThrottleUntil(until time.Time, reason string) *ThrottledError {
+	return c.throttle(until.Sub(c.now()), reason)
+}
+
+// ThrottleFor is ThrottleUntil for a 429 or 503 answer: it waits as long
+// as the Retry-After header says, or DefaultThrottle without one.
+func (c *Client) ThrottleFor(h http.Header, reason string) *ThrottledError {
+	return c.throttle(retryAfter(h, c.now()), reason)
+}
+
+// Get requests path (which starts with "/" and is already escaped) and
+// returns the body, capped at maxBytes. 404 is ErrNotFound; 429 and 423
+// throttle the provider and return a *ThrottledError.
+func (c *Client) Get(ctx context.Context, path string, accept string, maxBytes int64) ([]byte, http.Header, error) {
+	call := Call{Path: path, MaxBytes: maxBytes}
+	if accept != "" {
+		call.Header = http.Header{"Accept": {accept}}
+	}
+	r, err := c.Do(ctx, call)
+	if err != nil {
+		return nil, nil, err
+	}
 	switch {
-	case resp.StatusCode == http.StatusNotFound:
+	case r.Status == http.StatusNotFound:
 		return nil, nil, ErrNotFound
-	case resp.StatusCode == http.StatusTooManyRequests:
-		return nil, nil, c.throttle(retryAfter(resp.Header, c.now()), "rate limit")
-	case resp.StatusCode == http.StatusLocked:
+	case r.Status == http.StatusTooManyRequests:
+		return nil, nil, c.throttle(retryAfter(r.Header, c.now()), "rate limit")
+	case r.Status == http.StatusLocked:
 		// Gestdown answers 423 while it refreshes a show from upstream.
 		return nil, nil, c.throttle(time.Minute, "busy")
-	case resp.StatusCode == http.StatusServiceUnavailable:
-		return nil, nil, c.throttle(retryAfter(resp.Header, c.now()), "unavailable")
-	case resp.StatusCode < 200 || resp.StatusCode > 299:
-		return nil, nil, &StatusError{Provider: c.name, Status: resp.StatusCode}
+	case r.Status == http.StatusServiceUnavailable:
+		return nil, nil, c.throttle(retryAfter(r.Header, c.now()), "unavailable")
+	case r.Status < 200 || r.Status > 299:
+		return nil, nil, &StatusError{Provider: c.name, Status: r.Status}
 	}
-
-	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBytes+1))
-	if err != nil {
-		return nil, nil, fmt.Errorf("%s: reading response: %w", c.name, err)
-	}
-	if int64(len(body)) > maxBytes {
-		return nil, nil, fmt.Errorf("%s: response is larger than %d bytes", c.name, maxBytes)
-	}
-	return body, resp.Header, nil
+	return r.Body, r.Header, nil
 }
 
 // GetJSON requests path and decodes the JSON response into out.

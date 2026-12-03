@@ -82,6 +82,7 @@ func Load(cfgFile string) (*Config, error) {
 	_ = v.BindEnv("database.path", envPrefix+"_DATABASE_PATH")
 	_ = v.BindEnv("pulse.api_key", envPrefix+"_PULSE_API_KEY")
 	_ = v.BindEnv("pulse.api_key_file", envPrefix+"_PULSE_API_KEY_FILE")
+	_ = v.BindEnv("opensubtitles.api_key", envPrefix+"_OPENSUBTITLES_API_KEY")
 
 	if err := v.ReadInConfig(); err != nil {
 		if _, ok := err.(viper.ConfigFileNotFoundError); !ok {

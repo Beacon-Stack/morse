@@ -1,0 +1,342 @@
+{
+  "total_pages": 1,
+  "total_count": 6,
+  "per_page": 60,
+  "page": 1,
+  "data": [
+    {
+      "id": "3003",
+      "type": "subtitle",
+      "attributes": {
+        "subtitle_id": "3003",
+        "language": "en",
+        "download_count": 1200,
+        "new_download_count": 40,
+        "hearing_impaired": false,
+        "hd": true,
+        "fps": 23.976,
+        "votes": 2,
+        "points": 0,
+        "ratings": 8.0,
+        "from_trusted": true,
+        "foreign_parts_only": false,
+        "ai_translated": false,
+        "machine_translated": false,
+        "upload_date": "2020-02-09T13:59:42Z",
+        "release": "The.Matrix.1999.1080p.BluRay.x264-GROUP",
+        "comments": "",
+        "legacy_subtitle_id": 1008,
+        "uploader": {
+          "uploader_id": 5,
+          "name": "someone",
+          "rank": "Trusted member"
+        },
+        "feature_details": {
+          "feature_id": 514811,
+          "feature_type": "Movie",
+          "year": 1999,
+          "title": "The Matrix",
+          "movie_name": "1999 - The Matrix",
+          "imdb_id": 133093,
+          "tmdb_id": 603
+        },
+        "url": "https://www.opensubtitles.com/en/subtitles/legacy/1008",
+        "related_links": [],
+        "files": [
+          {
+            "file_id": 1001,
+            "cd_number": 1,
+            "file_name": "The.Matrix.1999.1080p.BluRay.x264-GROUP"
+          }
+        ]
+      }
+    },
+    {
+      "id": "3006",
+      "type": "subtitle",
+      "attributes": {
+        "subtitle_id": "3006",
+        "language": "en",
+        "download_count": "87",
+        "new_download_count": 40,
+        "hearing_impaired": true,
+        "hd": true,
+        "fps": 23.976,
+        "votes": 2,
+        "points": 0,
+        "ratings": 8.0,
+        "from_trusted": true,
+        "foreign_parts_only": false,
+        "ai_translated": false,
+        "machine_translated": false,
+        "upload_date": "2020-02-09T13:59:42Z",
+        "release": "The.Matrix.1999.720p.BrRip",
+        "comments": "",
+        "legacy_subtitle_id": 1009,
+        "uploader": {
+          "uploader_id": 5,
+          "name": "someone",
+          "rank": "Trusted member"
+        },
+        "feature_details": {
+          "feature_id": 514811,
+          "feature_type": "Movie",
+          "year": 1999,
+          "title": "The Matrix",
+          "movie_name": "1999 - The Matrix",
+          "imdb_id": 133093,
+          "tmdb_id": 603
+        },
+        "url": "https://www.opensubtitles.com/en/subtitles/legacy/1009",
+        "related_links": [],
+        "files": [
+          {
+            "file_id": 1002,
+            "cd_number": 1,
+            "file_name": "The.Matrix.1999.720p.BrRip"
+          }
+        ]
+      }
+    },
+    {
+      "id": "3009",
+      "type": "subtitle",
+      "attributes": {
+        "subtitle_id": "3009",
+        "language": "en",
+        "download_count": 1200,
+        "new_download_count": 40,
+        "hearing_impaired": false,
+        "hd": true,
+        "fps": 23.976,
+        "votes": 2,
+        "points": 0,
+        "ratings": 8.0,
+        "from_trusted": true,
+        "foreign_parts_only": true,
+        "ai_translated": false,
+        "machine_translated": false,
+        "upload_date": "2020-02-09T13:59:42Z",
+        "release": "The.Matrix.1999.Forced",
+        "comments": "",
+        "legacy_subtitle_id": 1010,
+        "uploader": {
+          "uploader_id": 5,
+          "name": "someone",
+          "rank": "Trusted member"
+        },
+        "feature_details": {
+          "feature_id": 514811,
+          "feature_type": "Movie",
+          "year": 1999,
+          "title": "The Matrix",
+          "movie_name": "1999 - The Matrix",
+          "imdb_id": 133093,
+          "tmdb_id": 603
+        },
+        "url": "https://www.opensubtitles.com/en/subtitles/legacy/1010",
+        "related_links": [],
+        "files": [
+          {
+            "file_id": 1003,
+            "cd_number": 1,
+            "file_name": "The.Matrix.1999.Forced"
+          }
+        ]
+      }
+    },
+    {
+      "id": "3012",
+      "type": "subtitle",
+      "attributes": {
+        "subtitle_id": "3012",
+        "language": "en",
+        "download_count": 1200,
+        "new_download_count": 40,
+        "hearing_impaired": false,
+        "hd": true,
+        "fps": 23.976,
+        "votes": 2,
+        "points": 0,
+        "ratings": 8.0,
+        "from_trusted": true,
+        "foreign_parts_only": false,
+        "ai_translated": true,
+        "machine_translated": false,
+        "upload_date": "2020-02-09T13:59:42Z",
+        "release": "The.Matrix.1999.AI",
+        "comments": "",
+        "legacy_subtitle_id": 1011,
+        "uploader": {
+          "uploader_id": 5,
+          "name": "someone",
+          "rank": "Trusted member"
+        },
+        "feature_details": {
+          "feature_id": 514811,
+          "feature_type": "Movie",
+          "year": 1999,
+          "title": "The Matrix",
+          "movie_name": "1999 - The Matrix",
+          "imdb_id": 133093,
+          "tmdb_id": 603
+        },
+        "url": "https://www.opensubtitles.com/en/subtitles/legacy/1011",
+        "related_links": [],
+        "files": [
+          {
+            "file_id": 1004,
+            "cd_number": 1,
+            "file_name": "The.Matrix.1999.AI"
+          }
+        ]
+      }
+    },
+    {
+      "id": "3015",
+      "type": "subtitle",
+      "attributes": {
+        "subtitle_id": "3015",
+        "language": "en",
+        "download_count": 1200,
+        "new_download_count": 40,
+        "hearing_impaired": false,
+        "hd": true,
+        "fps": 23.976,
+        "votes": 2,
+        "points": 0,
+        "ratings": 8.0,
+        "from_trusted": true,
+        "foreign_parts_only": false,
+        "ai_translated": false,
+        "machine_translated": true,
+        "upload_date": "2020-02-09T13:59:42Z",
+        "release": "The.Matrix.1999.MT",
+        "comments": "",
+        "legacy_subtitle_id": 1012,
+        "uploader": {
+          "uploader_id": 5,
+          "name": "someone",
+          "rank": "Trusted member"
+        },
+        "feature_details": {
+          "feature_id": 514811,
+          "feature_type": "Movie",
+          "year": 1999,
+          "title": "The Matrix",
+          "movie_name": "1999 - The Matrix",
+          "imdb_id": 133093,
+          "tmdb_id": 603
+        },
+        "url": "https://www.opensubtitles.com/en/subtitles/legacy/1012",
+        "related_links": [],
+        "files": [
+          {
+            "file_id": 1005,
+            "cd_number": 1,
+            "file_name": "The.Matrix.1999.MT"
+          }
+        ]
+      }
+    },
+    {
+      "id": "12012",
+      "type": "subtitle",
+      "attributes": {
+        "subtitle_id": "12012",
+        "language": "en",
+        "download_count": 1200,
+        "new_download_count": 40,
+        "hearing_impaired": false,
+        "hd": true,
+        "fps": 23.976,
+        "votes": 2,
+        "points": 0,
+        "ratings": 8.0,
+        "from_trusted": true,
+        "foreign_parts_only": false,
+        "ai_translated": false,
+        "machine_translated": false,
+        "upload_date": "2020-02-09T13:59:42Z",
+        "release": "The.Matrix.1999.CD1",
+        "comments": "",
+        "legacy_subtitle_id": 4011,
+        "uploader": {
+          "uploader_id": 5,
+          "name": "someone",
+          "rank": "Trusted member"
+        },
+        "feature_details": {
+          "feature_id": 514811,
+          "feature_type": "Movie",
+          "year": 1999,
+          "title": "The Matrix",
+          "movie_name": "1999 - The Matrix",
+          "imdb_id": 133093,
+          "tmdb_id": 603
+        },
+        "url": "https://www.opensubtitles.com/en/subtitles/legacy/4011",
+        "related_links": [],
+        "files": [
+          {
+            "file_id": 4004,
+            "cd_number": 1,
+            "file_name": "The.Matrix.1999.CD1"
+          },
+          {
+            "file_id": 4005,
+            "cd_number": 2,
+            "file_name": "cd2"
+          }
+        ]
+      }
+    },
+    {
+      "id": "3018",
+      "type": "subtitle",
+      "attributes": {
+        "subtitle_id": "3018",
+        "language": "pt-BR",
+        "download_count": 1200,
+        "new_download_count": 40,
+        "hearing_impaired": false,
+        "hd": true,
+        "fps": 23.976,
+        "votes": 2,
+        "points": 0,
+        "ratings": 8.0,
+        "from_trusted": true,
+        "foreign_parts_only": false,
+        "ai_translated": false,
+        "machine_translated": false,
+        "upload_date": "2020-02-09T13:59:42Z",
+        "release": "The.Matrix.1999.WEB",
+        "comments": "",
+        "legacy_subtitle_id": 1013,
+        "uploader": {
+          "uploader_id": 5,
+          "name": "someone",
+          "rank": "Trusted member"
+        },
+        "feature_details": {
+          "feature_id": 514811,
+          "feature_type": "Movie",
+          "year": 1999,
+          "title": "The Matrix",
+          "movie_name": "1999 - The Matrix",
+          "imdb_id": 133093,
+          "tmdb_id": {}
+        },
+        "url": "https://www.opensubtitles.com/en/subtitles/legacy/1013",
+        "related_links": [],
+        "files": [
+          {
+            "file_id": 1006,
+            "cd_number": 1,
+            "file_name": "The.Matrix.1999.WEB"
+          }
+        ]
+      }
+    }
+  ]
+}

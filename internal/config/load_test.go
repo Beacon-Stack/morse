@@ -62,6 +62,7 @@ func TestLoadFromEnv_Critical(t *testing.T) {
 	t.Setenv("MORSE_MEDIA_FFPROBE_PATH", "/opt/ffprobe")
 	t.Setenv("MORSE_PULSE_URL", "http://pulse:9696")
 	t.Setenv("MORSE_PULSE_API_KEY", "pulse-key")
+	t.Setenv("MORSE_OPENSUBTITLES_API_KEY", "os-key")
 
 	cfg, err := Load(cfgPath)
 	if err != nil {
@@ -85,6 +86,7 @@ func TestLoadFromEnv_Critical(t *testing.T) {
 		{"MORSE_MEDIA_FFPROBE_PATH", cfg.Media.FFprobePath, "/opt/ffprobe"},
 		{"MORSE_PULSE_URL", cfg.Pulse.URL, "http://pulse:9696"},
 		{"MORSE_PULSE_API_KEY", cfg.Pulse.APIKey.Value(), "pulse-key"},
+		{"MORSE_OPENSUBTITLES_API_KEY", cfg.OpenSubtitles.APIKey.Value(), "os-key"},
 	}
 	for _, c := range checks {
 		if !reflect.DeepEqual(c.got, c.want) {

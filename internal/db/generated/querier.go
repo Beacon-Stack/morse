@@ -25,6 +25,7 @@ type Querier interface {
 	DeleteEmbeddedSubtitles(ctx context.Context, mediaItemID string) error
 	DeleteLanguageProfile(ctx context.Context, id string) (int64, error)
 	DeleteMediaItem(ctx context.Context, id string) (int64, error)
+	DeleteProvider(ctx context.Context, name string) error
 	DeleteSubtitle(ctx context.Context, id string) error
 	DeleteSubtitleByPath(ctx context.Context, path *string) error
 	DeleteWantedItem(ctx context.Context, id string) error
@@ -33,6 +34,7 @@ type Querier interface {
 	GetLanguageProfile(ctx context.Context, id string) (LanguageProfile, error)
 	GetMediaItem(ctx context.Context, id string) (MediaItem, error)
 	GetMediaItemByPath(ctx context.Context, filePath string) (MediaItem, error)
+	GetProviderByName(ctx context.Context, name string) (Provider, error)
 	GetWantedItem(ctx context.Context, id string) (WantedItem, error)
 	ListBlocklist(ctx context.Context, arg ListBlocklistParams) ([]ListBlocklistRow, error)
 	ListBlocklistForMedia(ctx context.Context, mediaItemID string) ([]Blocklist, error)
@@ -63,6 +65,7 @@ type Querier interface {
 	UpdateMediaItemProbe(ctx context.Context, arg UpdateMediaItemProbeParams) error
 	UpdateSubtitlePath(ctx context.Context, arg UpdateSubtitlePathParams) error
 	UpdateWantedSearch(ctx context.Context, arg UpdateWantedSearchParams) error
+	UpsertProviderSettings(ctx context.Context, arg UpsertProviderSettingsParams) error
 }
 
 var _ Querier = (*Queries)(nil)

@@ -11,6 +11,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"github.com/beacon-stack/morse/internal/core/accounts"
 	"github.com/beacon-stack/morse/internal/core/language"
 	"github.com/beacon-stack/morse/internal/core/library"
 	"github.com/beacon-stack/morse/internal/core/mediaprobe"
@@ -32,6 +33,9 @@ type SubtitleDeps struct {
 	// Library, when set, is told about subtitles saved by hand so a
 	// tracked video's records stay in step with its folder.
 	Library *library.Service
+	// Accounts, when set, registers the endpoints that enter, test and
+	// remove a provider's account.
+	Accounts *accounts.Service
 }
 
 // searchTimeout bounds one search across all providers and languages. It
@@ -45,6 +49,9 @@ type providerBody struct {
 	Label          string   `json:"label" doc:"Name shown to people"`
 	MediaTypes     []string `json:"media_types" doc:"Kinds of video the provider carries"`
 	RequiresKey    bool     `json:"requires_key" doc:"Whether the provider needs an account or API key"`
+	Ready          bool     `json:"ready" doc:"False when the provider is left out of searches because something is missing"`
+	NotReadyReason string   `json:"not_ready_reason,omitempty" doc:"What is missing, when ready is false"`
+	Username       string   `json:"username,omitempty" doc:"The account in use, for providers that need one. The password is never returned."`
 	ThrottledUntil string   `json:"throttled_until,omitempty" doc:"RFC3339 UTC time the provider asked Morse to wait until; absent when available"`
 }
 
@@ -184,10 +191,20 @@ func RegisterSubtitleRoutes(api huma.API, deps SubtitleDeps) {
 				}
 			}
 			b.ThrottledUntil = formatTime(search.ThrottledUntil(p))
+			b.Ready = true
+			if wa, ok := p.(provider.WithAccount); ok {
+				b.RequiresKey = true
+				b.Ready, b.NotReadyReason = wa.Ready()
+				b.Username, _ = wa.Account()
+			}
 			out.Body = append(out.Body, b)
 		}
 		return out, nil
 	})
+
+	if deps.Accounts != nil {
+		registerAccountRoutes(api, deps.Accounts)
+	}
 
 	huma.Register(api, huma.Operation{
 		OperationID: "search-subtitles",
