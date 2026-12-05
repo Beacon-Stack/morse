@@ -290,7 +290,9 @@ func TestDownload_ExpiredTokenLogsInAgainOnce(t *testing.T) {
 }
 
 func TestDownload_QuotaSpentThrottlesUntilReset(t *testing.T) {
-	now := time.Date(2026, 12, 3, 10, 0, 0, 0, time.UTC)
+	// The throttle is kept against the real clock, so the reset time has
+	// to be in the real future.
+	now := time.Now().UTC()
 	reset := now.Add(7 * time.Hour)
 
 	// 406: the quota was already gone.
