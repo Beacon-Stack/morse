@@ -12,8 +12,8 @@ it without any manual wiring. It is inspired by Bazarr.
 > **Status: early development.** Morse can be asked through its API to keep
 > a video subtitled: it tracks the file, downloads the languages its
 > language profile wants and keeps retrying the ones it cannot find yet.
-> Pilot and Prism do not call it yet, and these features have no pages in
-> the web UI yet. See [docs/plans/design.md](docs/plans/design.md).
+> Pilot and Prism ask it after each import. These features have no pages
+> in the web UI yet. See [docs/plans/design.md](docs/plans/design.md).
 
 ## What works now
 
@@ -77,9 +77,9 @@ Where things stand and what is left, in build order. The full design is in
 
 **Phase 5: Pilot and Prism**
 
-- [ ] Pilot: after an import, look Morse up in Pulse (`supports_subtitles`) and call `POST /requests` for each episode file
-- [ ] Prism: the same for movies
-- [ ] Both: tell Morse when a file is renamed or deleted
+- [x] Pilot: after an import, look Morse up in Pulse (`supports_subtitles`) and call `POST /requests` for each episode file
+- [x] Prism: the same for movies
+- [x] Both: tell Morse when a file is renamed or deleted
 - [ ] Contract tests on both sides for the `/requests` body (Morse's side is `TestRequests_EndToEnd`)
 
 **Providers**
