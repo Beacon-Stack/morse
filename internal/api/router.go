@@ -64,7 +64,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 	r.Use(chimiddleware.RequestID)
 	r.Use(middleware.SecurityHeaders)
 	r.Use(middleware.MaxRequestBodySize(1 << 20)) // 1 MiB
-	r.Use(middleware.RequestLogger(cfg.Logger))
+	r.Use(beaconlog.RequestLogger(cfg.Logger, beaconlog.RequestOptions{}))
 	r.Use(middleware.Recovery(cfg.Logger))
 
 	// Unauthenticated health check for container probes and Pulse.
