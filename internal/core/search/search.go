@@ -28,6 +28,7 @@ type throttler interface {
 type Service struct {
 	providers []provider.Provider
 	logger    *slog.Logger
+	metrics   *serviceMetrics
 }
 
 // New returns a Service. Provider order is the order of preference: when
@@ -184,7 +185,9 @@ func (s *Service) searchOne(ctx context.Context, p provider.Provider, req Reques
 	for _, lang := range req.Languages {
 		q := req.Video.Query
 		q.Language = lang
+		start := time.Now()
 		subs, err := p.Search(ctx, q)
+		s.metrics.searched(p.Name(), start, len(subs), err)
 		if err != nil {
 			var throttled *provider.ThrottledError
 			if errors.As(err, &throttled) {
@@ -230,5 +233,8 @@ func (s *Service) Download(ctx context.Context, providerName, id string) (*provi
 	if err != nil {
 		return nil, err
 	}
-	return p.Download(ctx, id)
+	start := time.Now()
+	file, err := p.Download(ctx, id)
+	s.metrics.downloaded(p.Name(), start, err)
+	return file, err
 }

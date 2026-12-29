@@ -74,6 +74,8 @@ type Worker struct {
 	logger *slog.Logger
 	now    func() time.Time
 
+	metrics *workerMetrics
+
 	wake      chan struct{}
 	recompute atomic.Bool
 }
@@ -123,8 +125,22 @@ func (w *Worker) Run(ctx context.Context) {
 // Pass does one round: a pending wanted-list rebuild, then up to one batch
 // of due videos. It returns how many videos it processed.
 func (w *Worker) Pass(ctx context.Context) int {
+	start := time.Now()
+	w.metrics.passStarted()
+	done, err := w.pass(ctx)
+	w.metrics.passEnded(ctx, start, done, err)
+	return done
+}
+
+// pass is Pass; the error says the queue could not be rebuilt or read,
+// and has been logged.
+func (w *Worker) pass(ctx context.Context) (int, error) {
+	var rebuildErr error
 	if w.recompute.Swap(false) {
-		if err := w.lib.RecomputeAll(ctx); err != nil {
+		err := w.lib.RecomputeAll(ctx)
+		w.metrics.rebuilt(ctx, err)
+		if err != nil {
+			rebuildErr = err
 			if ctx.Err() == nil {
 				w.logger.Error("wanted queue: could not rebuild wanted lists", "error", err)
 			}
@@ -136,12 +152,12 @@ func (w *Worker) Pass(ctx context.Context) int {
 		if ctx.Err() == nil {
 			w.logger.Error("wanted queue: could not read due items", "error", err)
 		}
-		return 0
+		return 0, err
 	}
 	done := 0
 	for _, id := range ids {
 		if ctx.Err() != nil {
-			return done
+			return done, rebuildErr
 		}
 		w.process(ctx, id)
 		done++
@@ -149,7 +165,7 @@ func (w *Worker) Pass(ctx context.Context) int {
 	if len(ids) == batchSize {
 		w.Wake() // more may be waiting
 	}
-	return done
+	return done, rebuildErr
 }
 
 // process handles every due language of one video.
@@ -186,6 +202,7 @@ func (w *Worker) process(ctx context.Context, mediaID string) {
 			msg = "The video file is not inside one of Morse's media folders."
 		}
 		for _, row := range due {
+			w.metrics.searched(ctx, resultFileUnusable)
 			w.finish(ctx, row, library.SearchOutcome{State: library.StateFailed, Attempts: row.Attempts, Error: msg})
 		}
 		return
@@ -227,6 +244,7 @@ func (w *Worker) searchRows(ctx context.Context, d *library.Detail, rows []libra
 	}
 	if err != nil {
 		for _, row := range rows {
+			w.metrics.searched(ctx, resultUnavailable)
 			w.finish(ctx, row, w.retryLater(row, err.Error()))
 		}
 		return
@@ -293,6 +311,7 @@ func (w *Worker) pick(ctx context.Context, d *library.Detail, row library.Wanted
 		}
 		saved, err := w.download(ctx, d, c)
 		if err == nil {
+			w.metrics.searched(ctx, resultDownloaded)
 			dl := library.Download{
 				Path: saved.Path, Language: c.Language, Forced: c.Forced, HearingImpaired: c.HearingImpaired,
 				Provider: c.Provider, ProviderSubtitleID: c.ID, Score: c.Score.Percent,
@@ -324,6 +343,7 @@ func (w *Worker) pick(ctx context.Context, d *library.Detail, row library.Wanted
 			if err := w.lib.Sync(ctx, d.ID, false); err != nil {
 				w.logger.Warn("wanted queue: sync after a name clash failed", "error", err)
 			}
+			w.metrics.searched(ctx, resultNameTaken)
 			w.finish(ctx, row, w.missed(row, "A subtitle file with that name already exists."))
 			return
 		}
@@ -338,15 +358,21 @@ func (w *Worker) pick(ctx context.Context, d *library.Detail, row library.Wanted
 		}
 	}
 
-	var outcome library.SearchOutcome
+	var (
+		outcome library.SearchOutcome
+		result  string
+	)
 	switch {
 	case lastFailure != "":
+		result = resultDownloadFailed
 		outcome = w.missed(row, "The download failed: "+lastFailure)
 	case best >= 0:
+		result = resultBelowThreshold
 		outcome = w.missed(row, fmt.Sprintf("The best match scored %d%%, below the %d%% this profile requires.", best, minScore))
 	default:
-		outcome = w.noResults(row, resp)
+		outcome, result = w.noResults(row, resp)
 	}
+	w.metrics.searched(ctx, result)
 	w.finish(ctx, row, outcome)
 	w.publish(ctx, events.TypeSubtitleSearchFailed, d.ID, map[string]any{
 		"language": row.Language.String(), "reason": outcome.Error, "next_search_at": outcome.NextSearchAt,
@@ -373,8 +399,9 @@ func (w *Worker) download(ctx context.Context, d *library.Detail, c search.Candi
 	})
 }
 
-// noResults explains a search with no candidates at all for the language.
-func (w *Worker) noResults(row library.Wanted, resp search.Response) library.SearchOutcome {
+// noResults explains a search with no candidates at all for the language,
+// in words and as a metrics result.
+func (w *Worker) noResults(row library.Wanted, resp search.Response) (library.SearchOutcome, string) {
 	asked, unavailable := 0, []string{}
 	var throttledUntil time.Time
 	for _, o := range resp.Providers {
@@ -396,7 +423,7 @@ func (w *Worker) noResults(row library.Wanted, resp search.Response) library.Sea
 		if len(unavailable) > 0 {
 			msg += " " + strings.Join(unavailable, "; ") + "."
 		}
-		return w.missed(row, msg)
+		return w.missed(row, msg), resultNoneFound
 	case len(unavailable) > 0:
 		// Nobody could be asked, so this was not a real attempt. Wait out
 		// a rate limit rather than knocking again while it lasts.
@@ -404,9 +431,9 @@ func (w *Worker) noResults(row library.Wanted, resp search.Response) library.Sea
 		if until := throttledUntil.UTC().Format(time.RFC3339); !throttledUntil.IsZero() && until > o.NextSearchAt {
 			o.NextSearchAt = until
 		}
-		return o
+		return o, resultUnavailable
 	}
-	return w.missed(row, "No provider carries subtitles for this kind of video.")
+	return w.missed(row, "No provider carries subtitles for this kind of video."), resultUnsupported
 }
 
 // missed counts a search that found nothing usable and schedules the next.

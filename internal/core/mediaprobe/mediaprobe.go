@@ -54,6 +54,7 @@ type Sidecar struct {
 type Prober struct {
 	path    string
 	timeout time.Duration
+	metrics *proberMetrics
 }
 
 // New returns a Prober using the ffprobe binary at path; an empty path
@@ -86,7 +87,9 @@ func (p *Prober) Embedded(ctx context.Context, videoPath string) ([]Track, error
 		"-select_streams", "s",
 		"-i", videoPath,
 	)
+	start := time.Now()
 	out, err := cmd.Output()
+	p.metrics.ran(ctx, start, err)
 	if err != nil {
 		var exitErr *exec.ExitError
 		if errors.As(err, &exitErr) {
