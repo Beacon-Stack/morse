@@ -20,16 +20,19 @@ import (
 	beaconlog "github.com/beacon-stack/pulse/pkg/log"
 	"github.com/beacon-stack/pulse/pkg/log/plugins/file"
 	"github.com/beacon-stack/pulse/pkg/log/plugins/loki"
+	"github.com/beacon-stack/pulse/pkg/metrics"
 
 	"github.com/beacon-stack/morse/internal/api"
 	"github.com/beacon-stack/morse/internal/api/middleware"
 	v1 "github.com/beacon-stack/morse/internal/api/v1"
 	"github.com/beacon-stack/morse/internal/api/ws"
+	"github.com/beacon-stack/morse/internal/appmetrics"
 	"github.com/beacon-stack/morse/internal/config"
 	"github.com/beacon-stack/morse/internal/core/accounts"
 	"github.com/beacon-stack/morse/internal/core/library"
 	"github.com/beacon-stack/morse/internal/core/mediaprobe"
 	"github.com/beacon-stack/morse/internal/core/profile"
+	"github.com/beacon-stack/morse/internal/core/provider"
 	"github.com/beacon-stack/morse/internal/core/search"
 	"github.com/beacon-stack/morse/internal/core/wanted"
 	"github.com/beacon-stack/morse/internal/db"
@@ -75,6 +78,10 @@ func run() error {
 		Level:   cfg.Log.Level,
 		Format:  cfg.Log.Format,
 	})
+	// What /metrics serves. The logger is wrapped first, so every line
+	// written from here on is counted by level.
+	appMetrics := metrics.New(metrics.Options{App: version.AppName, Version: version.Version, BuildTime: version.BuildTime})
+	logger = appMetrics.WrapLogger(logger)
 	slog.SetDefault(logger)
 	defer logSystem.Close(context.Background())
 	addLogSinks(logger, logSystem)
@@ -158,10 +165,13 @@ func run() error {
 		return fmt.Errorf("running migrations: %w", err)
 	}
 	logger.Info("database ready", "path", cfg.Database.Path)
+	appMetrics.DB(database.SQL, "main")
 
 	// ── Event bus + WebSocket hub ─────────────────────────────────────────
 	bus := events.New(logger)
 	wsHub := ws.NewHub(logger)
+	bus.Instrument(appMetrics.Registerer())
+	wsHub.Instrument(appMetrics.Registerer())
 	bus.Subscribe(wsHub.HandleEvent)
 
 	// ── Subtitle providers ────────────────────────────────────────────────
@@ -170,11 +180,13 @@ func run() error {
 	// checked against the live service, Podnapisi's API is undocumented
 	// and unverified. OpenSubtitles stays out of searches until a person
 	// enters their account.
+	calls := provider.NewHTTPMetrics(appMetrics.Registerer())
 	searchSvc := search.New(logger,
-		gestdown.New(nil, ""),
-		opensubtitles.New(nil, "", cfg.OpenSubtitles.APIKey.Value()),
-		podnapisi.New(nil, ""),
+		gestdown.New(calls.Client(gestdown.Name), ""),
+		opensubtitles.New(calls.Client(opensubtitles.Name), "", cfg.OpenSubtitles.APIKey.Value()),
+		podnapisi.New(calls.Client(podnapisi.Name), ""),
 	)
+	searchSvc.Instrument(appMetrics.Registerer())
 	accountSvc := accounts.New(database.SQL, searchSvc.Providers())
 	if err := accountSvc.Load(context.Background()); err != nil {
 		logger.Warn("could not load a provider account; enter it again", "error", err)
@@ -182,9 +194,11 @@ func run() error {
 
 	// ── Tracking and the wanted queue ─────────────────────────────────────
 	prober := mediaprobe.New(ffprobePath)
+	prober.Instrument(appMetrics.Registerer())
 	profiles := profile.New(database.SQL)
 	lib := library.New(database.SQL, profiles, prober, cfg.Media.Roots, bus, logger)
 	queue := wanted.New(lib, searchSvc, bus, logger)
+	queue.Instrument(appMetrics.Registerer())
 	queueCtx, stopQueue := context.WithCancel(context.Background())
 	queueDone := make(chan struct{})
 	go func() {
@@ -203,6 +217,16 @@ func run() error {
 	// answering /health when Pulse probes it.
 	pulseMgr := pulse.Start(cfg.Pulse, cfg.Server.Host, cfg.Server.Port, cfg.Auth.APIKey.Value(), logger)
 	defer pulseMgr.Close()
+	pulseMgr.Instrument(appMetrics.Registerer())
+
+	appmetrics.Register(appMetrics, appmetrics.Deps{
+		DB:          database.SQL,
+		Providers:   searchSvc.Providers(),
+		WSClients:   wsHub.Clients,
+		PulseStatus: pulseMgr.Status,
+		FFprobe:     prober.Available,
+		MediaRoots:  func() int { return len(cfg.Media.Roots) },
+	})
 
 	// ── HTTP server ───────────────────────────────────────────────────────
 	router := api.NewRouter(api.RouterConfig{
@@ -232,6 +256,7 @@ func run() error {
 		Tracking:   &v1.TrackingDeps{Profiles: profiles, Library: lib, Queue: queue},
 		LogSystem:  logSystem,
 		DockerLogs: beaconlog.NewDockerLogsReader(),
+		Metrics:    appMetrics,
 		Static:     web.ServeStatic(),
 	})
 

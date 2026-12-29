@@ -21,6 +21,7 @@ Standard Beacon Go app layout:
 - `internal/pulse/` — Pulse registration (background `Manager`)
 - `internal/events/` — in-process event bus
 - `internal/safedialer/` — SSRF-safe HTTP transports
+- `internal/appmetrics/` — Morse's own figures for `/metrics`
 - `internal/core/` — the subtitle engine:
   - `provider/` — the `Provider` interface and the shared HTTP `Client` (rate limit, size caps, back-off)
   - `search/` — asks every provider, scores and sorts
@@ -68,6 +69,7 @@ same-origin` was once treated as a credential and leaked the API key.
 - `internal/api/router.go` — every `/api` route goes on `protected` (or the
   huma API mounted on it), never on `r`. The only unauthenticated routes are
   `/health`, `/api/v1/auth/{status,login,logout}` and the static SPA.
+  `/metrics` is outside `/api` but goes on `protected` too.
 - `internal/api/ws/hub.go` — has no auth of its own; relies on the router.
 - `web/ui/src/lib/auth.ts`
 
@@ -137,6 +139,36 @@ protects it:
   `TestLogin_BadCredentialsAreNotSentAgain`).
 - The password and token go to the API host only, never with the request
   for the subtitle file (`TestDownload`).
+
+## Metrics
+
+`GET /metrics` serves Prometheus figures, behind the same auth as the API:
+a local scraper needs nothing, any other (or any at all when
+`auth.required` is `enabled`) sends the `X-Api-Key` header.
+
+- `beacon_*`, `go_*`, `process_*` are the same in every Beacon app and come
+  from `pulse/pkg/metrics`; change them there.
+- State read at scrape time (videos, wanted queue, providers) is in
+  `internal/appmetrics`. Its answers are cached ten seconds; keep the
+  queries to plain counts, because they hold the one database connection.
+- Things counted as they happen are in the `metrics.go` (or `Instrument`
+  method) of the package that does them: `provider`, `search`, `wanted`,
+  `mediaprobe`, `events`, `ws`, `pulse`. They do nothing until `main.go`
+  calls `Instrument`, so tests can leave it out.
+
+Rules for a new figure:
+
+- Name it `morse_*`: `_total` for counters, `_seconds` for durations,
+  `_timestamp_seconds` for Unix times.
+- A label's values are a small fixed set: a state, an outcome, a provider's
+  name. Never a title, path, URL, error text or anything a
+  request sent; map those to a known word (`source="other"`) or leave them
+  out.
+- Never a password, API key, username or address
+  (`TestMetrics_State` checks).
+- Build a provider's HTTP client with `calls.Client(<Name>)` in `main.go`,
+  or its requests are not counted.
+- A count of a table whose rows can be deleted is a gauge, not a counter.
 
 ## Database access
 

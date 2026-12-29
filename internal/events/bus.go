@@ -6,6 +6,8 @@ import (
 	"log/slog"
 	"sync"
 	"time"
+
+	"github.com/prometheus/client_golang/prometheus"
 )
 
 // Type identifies what happened.
@@ -41,11 +43,26 @@ type Bus struct {
 	mu       sync.RWMutex
 	handlers []Handler
 	logger   *slog.Logger
+	// published counts events; nil until Instrument.
+	published *prometheus.CounterVec
 }
 
 // New creates a new Bus.
 func New(logger *slog.Logger) *Bus {
 	return &Bus{logger: logger}
+}
+
+// Instrument counts published events by type as a metric. Call it once at
+// startup, before anything is published.
+func (b *Bus) Instrument(reg prometheus.Registerer) {
+	b.published = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "morse_events_total",
+		Help: "Events sent to live-update listeners, by type.",
+	}, []string{"type"})
+	for _, t := range []Type{TypeSubtitleDownloaded, TypeSubtitleSearchFailed, TypeMediaUpdated} {
+		b.published.WithLabelValues(string(t))
+	}
+	reg.MustRegister(b.published)
 }
 
 // Subscribe registers a handler to receive all future events.
@@ -59,6 +76,10 @@ func (b *Bus) Subscribe(h Handler) {
 func (b *Bus) Publish(ctx context.Context, e Event) {
 	if e.Timestamp.IsZero() {
 		e.Timestamp = time.Now().UTC()
+	}
+
+	if b.published != nil {
+		b.published.WithLabelValues(string(e.Type)).Inc()
 	}
 
 	handlerCtx := context.WithoutCancel(ctx)

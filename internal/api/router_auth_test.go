@@ -25,6 +25,8 @@ import (
 
 	"github.com/coder/websocket"
 
+	"github.com/beacon-stack/pulse/pkg/metrics"
+
 	"github.com/beacon-stack/morse/internal/api/middleware"
 	v1 "github.com/beacon-stack/morse/internal/api/v1"
 	"github.com/beacon-stack/morse/internal/api/ws"
@@ -130,6 +132,7 @@ func newTestEnvWith(t *testing.T, apiKey string, settings middleware.AuthSetting
 			Accounts:   accounts.New(sqlDB, searchSvc.Providers()),
 		},
 		Tracking: &v1.TrackingDeps{Profiles: profiles, Library: lib},
+		Metrics:  metrics.New(metrics.Options{App: "morse"}),
 		Static: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			_, _ = w.Write([]byte("<!doctype html><title>spa</title>"))
 		}),
@@ -187,6 +190,7 @@ func wsDial(ctx context.Context, url string, hdr http.Header) (int, *websocket.C
 
 // Every protected surface. Add new ones here.
 var protectedEndpoints = []struct{ method, path string }{
+	{"GET", "/metrics"},
 	{"GET", apiKeyPath},
 	{"GET", "/api/v1/system/status"},
 	{"GET", authPath},

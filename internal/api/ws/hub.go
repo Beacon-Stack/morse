@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
+	"github.com/prometheus/client_golang/prometheus"
 
 	"github.com/beacon-stack/morse/internal/events"
 )
@@ -25,6 +26,8 @@ type Hub struct {
 	mu      sync.Mutex
 	clients map[chan []byte]struct{}
 	logger  *slog.Logger
+	// dropped counts events not delivered; nil until Instrument.
+	dropped prometheus.Counter
 }
 
 // NewHub creates a Hub that broadcasts events to connected WebSocket clients.
@@ -35,6 +38,23 @@ func NewHub(logger *slog.Logger) *Hub {
 		clients: make(map[chan []byte]struct{}),
 		logger:  logger,
 	}
+}
+
+// Clients is how many browsers are connected.
+func (h *Hub) Clients() int {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return len(h.clients)
+}
+
+// Instrument counts events that slow clients missed as a metric. Call it
+// once at startup, before the hub gets its first event.
+func (h *Hub) Instrument(reg prometheus.Registerer) {
+	h.dropped = prometheus.NewCounter(prometheus.CounterOpts{
+		Name: "morse_websocket_dropped_events_total",
+		Help: "Events a connected browser missed because it did not read fast enough.",
+	})
+	reg.MustRegister(h.dropped)
 }
 
 // HandleEvent implements events.Handler. It marshals the event to JSON and
@@ -54,6 +74,9 @@ func (h *Hub) HandleEvent(_ context.Context, e events.Event) {
 		case ch <- data:
 		default:
 			h.logger.Warn("ws: client send buffer full — dropping event")
+			if h.dropped != nil {
+				h.dropped.Inc()
+			}
 		}
 	}
 }

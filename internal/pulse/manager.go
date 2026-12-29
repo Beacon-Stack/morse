@@ -4,6 +4,8 @@ import (
 	"log/slog"
 	"sync"
 
+	"github.com/prometheus/client_golang/prometheus"
+
 	"github.com/beacon-stack/morse/internal/config"
 )
 
@@ -33,6 +35,7 @@ type Manager struct {
 	status Status
 	integ  *Integration
 	closed bool
+	reg    prometheus.Registerer // set by Instrument
 	done   chan struct{}
 }
 
@@ -76,9 +79,27 @@ func start(register registerFunc, cfg config.PulseConfig, serverHost string, ser
 			m.integ = integ
 			m.status.State = StateConnected
 			m.status.ServiceID = integ.Client.ServiceID()
+			m.instrument()
 		}
 	}()
 	return m
+}
+
+// Instrument exposes the connection to Pulse as the beacon_pulse_*
+// metrics every app has. They appear once Morse is registered, whether
+// that is before or after this call. Call it once.
+func (m *Manager) Instrument(reg prometheus.Registerer) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.reg = reg
+	m.instrument()
+}
+
+// instrument hands the registry to the client once both exist. m.mu is held.
+func (m *Manager) instrument() {
+	if m.reg != nil && m.integ != nil {
+		m.integ.Client.Instrument(m.reg)
+	}
 }
 
 // Status returns the current connection state.
